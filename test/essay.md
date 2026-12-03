@@ -18,4 +18,8 @@ Making a statement about a fact.[^fact]
 
 [^fact]: The source of the fact here.
 
-No more pages after this one.
+```
+import some_package
+
+some_package.run()
+```

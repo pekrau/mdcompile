@@ -62,7 +62,7 @@ class Text:
     def __init__(self, filepath, supertext=None, ordinal=None):
         """Read the Markdown file.
         Parse the YAML into frontmatter.
-        Convert the Markdown text into AST.
+        Parse the Markdown text into tokens.
         Append as subtext to the supertext, if any.
         """
         self.filepath = pathlib.Path(filepath)
@@ -73,11 +73,8 @@ class Text:
             supertext.subtexts.append(self)
         self.supertext = supertext
         self.frontmatter, self.text = split_file(self.filepath)
-        self.ast = markdown.to_ast(self.text)
-        # Discard redundant item; link defs are included in-place in the AST.
-        self.ast.pop("link_ref_defs", None)
-        # Store the footnote definitions for later handling.
-        self.footnotes = self.ast.pop("footnotes", {})
+        # Note: `inline` tokens are replaced by their children.
+        self.tokens = markdown.get_tokens(self.text, flatten=True)
         self.subtexts = []
 
     def __str__(self):
@@ -175,28 +172,6 @@ class Text:
     def language(self):
         return self.frontmatter.get("language", constants.DEFAULT_LANGUAGE)
 
-    def elements(self, type=None):
-        "Return an iterator over the AST elements of this text, of a type if specified."
-        return AstIterator(self.ast, type=type)
-
-
-class AstIterator:
-    "An iterator over the AST elements, of a type if specified."
-
-    def __init__(self, ast, type):
-        self.ast = ast
-        self.type = type
-
-    def __iter__(self):
-        if self.type is None:
-            yield self.ast
-        else:
-            if self.ast["element"] == self.type:
-                yield self.ast
-        try:
-            children = self.ast["children"]
-            if isinstance(children, list):
-                for ast in children:
-                    yield from iter(AstIterator(ast, type=self.type))
-        except KeyError:
-            pass
+    def get_tokens(self, type):
+        "Return the list of tokens of the given type."
+        return [t for t in self.tokens if t.type == type]

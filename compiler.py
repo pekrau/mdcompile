@@ -35,105 +35,140 @@ class Compiler:
             self.footnotes_location = constants.FOOTNOTES_TEXT
             self.reference_usage = False
 
-        # Translator.
+        # Term translator.
         self.tx = Tx(self.text.language)
 
-        # References library. Collect references in the text(s). Error if any missing.
-        self.referenced = {}
+        # First pass: collect references, index terms and footnotes.
+        self.referenced = {}  # Key: reference key, value: reference dict.
+        missing_references = set()
         if not (path := self.text.frontmatter.get("reflib")):
             path = os.environ.get("REFLIB_DIR")
         if path:
             self.reflib = RefLib(path)
-            missing = set()
-            for text in self.text:
-                for element in text.elements("reference"):
-                    name = element["name"]
-                    try:
-                        reference = self.reflib[name]
-                    except KeyError:
-                        missing.add(name)
-                    else:
-                        # Ignore multiple use of the same reference in a text.
-                        texts = reference.setdefault("texts", [])
-                        if text in texts:
-                            element["multiple"] = True
-                        else:
-                            texts.append(text)
-                        self.referenced[name] = reference
-            if missing:
-                raise ValueError(f"Missing references: {', '.join(sorted(missing))}")
         else:
-            self.reflib = None
+            self.reflib = {}
+        self.index_terms = {}  # Key: canonical, value: set of texts.
 
-        # Collect index terms.
-        if self.text.subtexts:
-            self.index_terms = {}
-            for text in self.text:
-                for element in text.elements("indexed"):
-                    texts = self.index_terms.setdefault(element["canonical"], [])
-                    # Ignore multiple indexing of the same term in a text.
-                    if text in texts:
-                        element["multiple"] = True
+        for text in self.text:
+            footnotes = {}  # Key: label; value: definition dict.
+            current_footnote = None
+            footnote_block_pos = None
+
+            for pos, token in enumerate(text.tokens):
+
+                if current_footnote is not None:
+                    current_footnote.append(token)
+
+                match token.type:
+
+                    case "reference":
+                        key = token.meta["key"]
+                        try:
+                            reference = self.reflib[key]
+                        except KeyError:
+                            missing_references.add(key)
+                        else:
+                            try:
+                                self.referenced[key]["texts"].append(text)
+                            except KeyError:
+                                self.referenced[key] = reference
+                                reference["texts"] = [text]
+
+                    case "index":
+                        if self.text.subtexts:  # A book: store indexed terms.
+                            try:
+                                self.index_terms[token.meta["canonical"]].add(text)
+                            except KeyError:
+                                self.index_terms[token.meta["canonical"]] = set(text)
+                        else:  # An essay: skip indexing.
+                            del token.meta["canonical"]
+
+                    case "footnote_ref":
+                        if not token.meta["subId"]:  # Ignore all but first use of ref.
+                            label = token.meta["label"]
+                            footnotes[label] = dict(label=label, ref=token, tokens=[])
+
+                    case "footnote_open":
+                        current_footnote = footnotes[token.meta["label"]]["tokens"]
+
+                    case "footnote_close":
+                        # Exclude the `footnote_close` token.
+                        current_footnote.pop()
+                        current_footnote = None
+
+                    case "footnote_block_open":
+                        footnote_block_pos = pos
+
+                    case _:
+                        pass
+
+            if footnote_block_pos is not None:
+                # Remove footnote block from text tokens.
+                text.tokens = text.tokens[:footnote_block_pos]
+
+            # Collect footnotes into the appropriate text(s), and set numbers.
+            match self.footnotes_location:
+
+                case constants.FOOTNOTES_TEXT:
+                    text.footnotes = footnotes
+                    for number, footnote in enumerate(footnotes.values(), start=1):
+                        footnote["ref"].meta["number"] = number
+                        footnote["ref"].meta["textid"] = text.identifier
+                        footnote["tokens"][0].meta["number"] = number
+                        footnote["tokens"][0].meta["textid"] = text.identifier
+
+                case constants.FOOTNOTES_CHAPTER:
+                    #  This text is a chapter, or is root text; keep footnotes here.
+                    if text.supertext is self.text or text is self.text:
+                        text.footnotes = footnotes
+                        for number, footnote in enumerate(footnotes.values(), start=1):
+                            footnote["ref"].meta["number"] = number
+                            footnote["ref"].meta["textid"] = text.identifier
+                            footnote["tokens"][0].meta["number"] = number
+                            footnote["tokens"][0].meta["textid"] = text.identifier
+                    # This is part of a chapter; collect footnotes in chapter text.
                     else:
-                        texts.append(text)
-        else:  # No index for essay.
-            self.index_terms = None
-        # Transfer footnotes to the appropriate texts, and number them.
-        match self.footnotes_location:
-            case constants.FOOTNOTES_TEXT:
-                for text in self.text:
-                    number = 0
-                    for element in text.elements("footnote_ref"):
-                        element["number"] = str(number := number + 1)
-                        element["text"] = text
-                        identifier = f"{text.identifier}-footnote-{number}"
-                        element["identifier"] = identifier
-                        footnote = text.footnotes[element["label"]]
-                        footnote["number"] = number
-                        footnote["identifier"] = identifier
-            case constants.FOOTNOTES_CHAPTER:
-                for chapter in self.text.subtexts:
-                    number = 0
-                    for text in chapter:
-                        for element in text.elements("footnote_ref"):
-                            element["number"] = str(number := number + 1)
-                            element["text"] = chapter
-                            identifier = f"{chapter.identifier}-footnote-{number}"
-                            element["identifier"] = identifier
-                            footnote = text.footnotes[element["label"]]
-                            footnote["number"] = number
-                            footnote["identifier"] = identifier
-                        if text is not chapter:
-                            labels = set(chapter.footnotes.keys()).intersection(
-                                text.footnotes.keys()
-                            )
-                            if labels:
+                        chapter = text
+                        while chapter.supertext is not self.text:
+                            chapter = chapter.supertext
+                        for number, footnote in enumerate(
+                            footnotes.values(), start=len(chapter.footnotes) + 1
+                        ):
+                            if footnote["label"] in chapter.footnotes:
                                 raise ValueError(
-                                    f"footnote label collision: {', '.join(labels)}"
+                                    f"footnote label collision '{footnote['label']}' in {text.ordinal_title}"
                                 )
-                            chapter.footnotes.update(text.footnotes)
-                            text.footnotes.clear()
-            case constants.FOOTNOTES_BOOK:
-                number = 0
-                for text in self.text:
-                    for element in text.elements("footnote_ref"):
-                        element["number"] = str(number := number + 1)
-                        element["text"] = self.text
-                        identifier = f"{self.text.identifier}-footnote-{number}"
-                        element["identifier"] = identifier
-                        footnote = text.footnotes[element["label"]]
-                        footnote["number"] = number
-                        footnote["identifier"] = identifier
-                    if text is not self.text:
-                        labels = set(self.text.footnotes.keys()).intersection(
-                            text.footnotes.keys()
-                        )
-                        if labels:
-                            raise ValueError(
-                                f"footnote label collision: {', '.join(labels)}"
-                            )
-                        self.text.footnotes.update(text.footnotes)
-                        text.footnotes.clear()
+                            footnote["ref"].meta["number"] = number
+                            footnote["ref"].meta["textid"] = chapter.identifier
+                            footnote["tokens"][0].meta["number"] = number
+                            footnote["tokens"][0].meta["textid"] = text.identifier
+                        chapter.footnotes.update(footnotes)
+
+                case constants.FOOTNOTES_BOOK:
+                    # Collect all footnotes in the root text.
+                    if text is self.text:
+                        self.text.footnotes = footnotes
+                        for number, footnote in enumerate(footnotes.values(), start=1):
+                            footnote["ref"].meta["number"] = number
+                            footnote["ref"].meta["textid"] = text.identifier
+                            footnote["tokens"][0].meta["number"] = number
+                            footnote["tokens"][0].meta["textid"] = text.identifier
+                    else:
+                        for number, footnote in enumerate(
+                            footnotes.values(), start=len(self.text.footnotes) + 1
+                        ):
+                            if footnote["label"] in self.text.footnotes:
+                                raise ValueError(
+                                    f"footnote label collision '{footnote['label']}' in {text.ordinal_title}"
+                                )
+                            footnote["ref"].meta["number"] = number
+                            footnote["ref"].meta["textid"] = text.identifier
+                            footnote["tokens"][0].meta["number"] = number
+                            footnote["tokens"][0].meta["textid"] = text.identifier
+                        self.text.footnotes.update(footnotes)
+
+        if self.reflib and missing_references:
+            raise ValueError(f"missing references: {', '.join(sorted(missing))}")
 
     def write(self, output_filepath):
         """Write the contents to a file.
@@ -142,7 +177,6 @@ class Compiler:
         self.write_initialize(pathlib.Path(output_filepath))
 
         if self.text.subtexts:  # There are subtexts: a book.
-            self.within_footnote = None
             self.write_title_page()
             self.write_toc()
             for text in self.text.subtexts:  # Write out chapter-wise.
@@ -181,12 +215,12 @@ class Compiler:
 
     def write_text(self, text):
         "Write the contents of the text instance."
-        self.within_footnote = None
         self.write_text_initialize(text)
         self.write_heading(text.ordinal_title, text.level)
         if text.subtitle:
             self.write_heading(text.subtitle, text.level + 1)
-        self.render(text.ast, level=text.level + 2)
+        for token in text.tokens:
+            self.render(token, level=text.level + 2)
         self.write_footnotes_text(text)
         self.write_text_finalize(text)
         for subtext in text.subtexts:
@@ -202,9 +236,9 @@ class Compiler:
 
     def write_footnotes_text(self, text):
         "Write out footnotes for the text, if that mode."
-        if not text.footnotes:
-            return
         if not self.footnotes_location == constants.FOOTNOTES_TEXT:
+            return
+        if not text.footnotes:
             return
         self.write_heading(
             self.tx("Footnotes"), 3 if text is self.text else text.level + 3
@@ -220,10 +254,10 @@ class Compiler:
         raise NotImplemented
 
     def write_footnotes(self, text):
-        "Write the footnotes in the given text."
-        for footnote in sorted(text.footnotes.values(), key=lambda f: f["number"]):
-            footnote["text"] = text
-            self.render(footnote)
+        "Write the footnotes collected in the given text."
+        for footnote in text.footnotes.values():
+            for token in footnote["tokens"]:
+                self.render(token)
 
     def write_references(self):
         "Write the references section, if any references."
@@ -237,118 +271,17 @@ class Compiler:
         "Finalize the document and write to file. Return the filepath actually used."
         raise NotImplementedError
 
-    def render(self, ast, level=None):
-        """Render the Markdown text AST node hierarchy.
+    def render(self, token, level=None):
+        """Render the Markdown parsed token.
         If level is not None, then initialize render at the given level.
         """
         if level is not None:
             self.level = level
         try:
-            method = getattr(self, f"render_{ast['element']}")
+            method = getattr(self, f"render_{token.type}")
         except AttributeError:
-            raise KeyError(f"renderer could not handle ast {ast}")
-        method(ast)
-
-    def render_document(self, ast):
-        "Render the contents of the text."
-        raise NotImplementedError
-
-    def render_heading(self, ast):
-        "Heading in the text."
-        raise NotImplementedError
-
-    def render_paragraph(self, ast):
-        "A paragraph in the text."
-        raise NotImplementedError
-
-    def render_raw_text(self, ast):
-        "Render simple text content."
-        raise NotImplementedError
-
-    def render_blank_line(self, ast):
-        "Render a simple blank line."
-        pass
-
-    def render_quote(self, ast):
-        "Render a quote block."
-        raise NotImplementedError
-
-    def render_code_span(self, ast):
-        "Render a stretch of code."
-        raise NotImplementedError
-
-    def render_code_block(self, ast):
-        "Render a block of code."
-        raise NotImplementedError
-
-    def render_fenced_code(self, ast):
-        "Render a fenced block of code. Simply calls 'render_code_block'."
-        self.render_code_block(ast)
-
-    def render_image(self, ast):
-        "Render an image."
-        raise NotImplementedError
-
-    def render_emphasis(self, ast):
-        "Render emphasis, i.e. italic text."
-        raise NotImplementedError
-
-    def render_strong_emphasis(self, ast):
-        "Render strong emphasis, i.e. bold text."
-        raise NotImplementedError
-
-    def render_subscript(self, ast):
-        "Render subscript."
-        raise NotImplementedError
-
-    def render_superscript(self, ast):
-        "Render superscript."
-        raise NotImplementedError
-
-    def render_emdash(self, ast):
-        "Render and em-dash character."
-        raise NotImplementedError
-
-    def render_line_break(self, ast):
-        "Render a line break."
-        raise NotImplementedError
-
-    def render_thematic_break(self, ast):
-        "Render a thematic break, i.e. a horizontal line."
-        raise NotImplementedError
-
-    def render_link(self, ast):
-        "Render a link to a URL."
-        raise NotImplementedError
-
-    def render_list(self, ast):
-        "Render a list, ordered or unordered."
-        raise NotImplementedError
-
-    def render_list_item(self, ast):
-        "Render an item in  list."
-        raise NotImplementedError
-
-    def render_indexed(self, ast):
-        "Render an indexed word or phrase."
-        raise NotImplementedError
-
-    def render_footnote_ref(self, ast):
-        "Render a reference to a footnote."
-        raise NotImplementedError
-
-    def render_footnote_def(self, ast):
-        "Render a footnote definition. Save the AST element for paragraph creation."
-        if not "number" in ast:  # Skip on first pass, when within text.
-            return
-        self.within_footnote = ast
-        for child in ast["children"]:
-            self.render(child)
-        self.within_footnote = None
-
-    def render_reference(self, ast):
-        "Render a reference."
-        raise NotImplementedError
+            raise KeyError(f"render could not handle token `{token.type}`")
+        method(token)
 
 
 class Tx:
@@ -365,7 +298,7 @@ class Tx:
 
 
 class RefLib:
-    "Access reflib files."
+    "Access reflib entries."
 
     def __init__(self, dirpath):
         if not dirpath:
@@ -380,9 +313,9 @@ class RefLib:
     def __str__(self):
         return str(self.dirpath)
 
-    def __getitem__(self, name):
-        "Return the reference as a dictionary, given the name 'Lastname year'."
-        filepath = self.dirpath / f"{utils.safe(name)}.md"
+    def __getitem__(self, key):
+        "Return the reference as a dictionary, given the key 'Lastname year'."
+        filepath = self.dirpath / f"{utils.safe(key)}.md"
         if not filepath.exists():
-            raise KeyError(name)
+            raise KeyError(key)
         return text.split_file(filepath)[0]  # Return frontmatter only.

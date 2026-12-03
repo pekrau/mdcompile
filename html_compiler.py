@@ -1,14 +1,11 @@
 "Compile Markdown file(s) to HTML."
 
+import minixml
+
 import constants
 from compiler import Compiler
-import utils
-import minixml
 from html_mixin import HtmlMixin
-
-
-class Element(minixml.Element):
-    HTML = True
+import utils
 
 
 class HtmlCompiler(HtmlMixin, Compiler):
@@ -20,7 +17,7 @@ class HtmlCompiler(HtmlMixin, Compiler):
         "Set up the HTML document."
         self.output_filepath = output_filepath.with_suffix(".html")
 
-        self.document = Element("html")
+        self.document = minixml.Element("html")
         self.head = self.document.create("head")
         self.head.create("meta", charset="utf-8")
         self.head.create(
@@ -50,35 +47,43 @@ class HtmlCompiler(HtmlMixin, Compiler):
 
     def write_toc(self):
         "Write the table of contents (TOC)."
-        with self.push("h1"):
+        self.write_spacing(5)
+        with self.element("h1"):
             self.append(self.tx("Contents"))
-        with self.push("ol") as ol:
-            ol["class"] = "toc"
+        with self.element("ol", style="list-style-type: none;"):
             for subtext in self.text.subtexts:
                 self.write_toc_subtext(subtext)
+            if (
+                self.text.footnotes
+                and self.footnotes_location == constants.FOOTNOTES_BOOK
+            ):
+                with self.element("li"):
+                    with self.element("a") as a:
+                        a["href"] = "#__footnotes__"
+                        a["class"] = "contrast"
+                        a.append(self.tx("Footnotes"))
             if self.referenced:
-                with self.push("li"):
-                    with self.push("a") as a:
-                        a["href"] = f"#__references__"
+                with self.element("li"):
+                    with self.element("a") as a:
+                        a["href"] = "#__references__"
                         a["class"] = "contrast"
                         a.append(self.tx("References"))
             if self.index_terms:
-                with self.push("li"):
-                    with self.push("a") as a:
-                        a["href"] = f"#__index__"
+                with self.element("li"):
+                    with self.element("a") as a:
+                        a["href"] = "#__index__"
                         a["class"] = "contrast"
                         a.append(self.tx("Index"))
 
     def write_toc_subtext(self, text):
         "Write TOC list for this text and recursively its subtexts."
-        with self.push("li"):
-            with self.push("a") as a:
+        with self.element("li"):
+            with self.element("a") as a:
                 a["href"] = f"#{text.identifier}"
                 a["class"] = "contrast"
-                a.append(text.title)
+                a.append(text.ordinal_title)
             if text.subtexts:
-                with self.push("ol") as ol:
-                    ol["class"] = "toc"
+                with self.element("ol", style="list-style-type: none;"):
                     for subtext in text.subtexts:
                         self.write_toc_subtext(subtext)
 
@@ -87,29 +92,27 @@ class HtmlCompiler(HtmlMixin, Compiler):
         self.write_spacing(
             constants.MAX_LEVEL - min(text.level, constants.MAX_LEVEL) + 1
         )
-        with self.push("a", id=text.identifier):
-            self.append(" ")  # Avoid problem with non-finished element in HTML.
+        self.top.create("span", id=text.identifier)
 
     def write_footnotes_chapter(self, text):
-        "Write out footnotes for the chapter, if that mode and any footnotes."
+        "Write out footnotes for the chapter, if this mode, and if any footnotes."
+        if self.footnotes_location != constants.FOOTNOTES_CHAPTER:
+            return
         if not text.footnotes:
             return
-        if not self.footnotes_location == constants.FOOTNOTES_CHAPTER:
-            return
-        with self.push("a", id=f"{text.identifier}-footnotes"):
-            self.append(" ")  # Avoid problem with non-finished element in HTML.
-        with self.push("h3"):
+        self.write_spacing(2)
+        with self.element("h3"):
             self.append(self.tx("Footnotes"))
         self.write_footnotes(text)
 
     def write_footnotes_book(self):
-        "Write out footnotes for the book, if that mode and any footnotes."
+        "Write out footnotes for the book, if this mode, and if any footnotes."
+        if self.footnotes_location != constants.FOOTNOTES_BOOK:
+            return
         if not self.text.footnotes:
             return
-        if not self.footnotes_location == constants.FOOTNOTES_BOOK:
-            return
         self.write_spacing(5)
-        with self.push("h2"):
+        with self.element("h2", id="__footnotes__"):
             self.append(self.tx("Footnotes"))
         self.write_footnotes(self.text)
 
@@ -120,14 +123,14 @@ class HtmlCompiler(HtmlMixin, Compiler):
             self.write_spacing(6)
         else:
             self.write_spacing(3)
-        with self.push("a", id="__references__"):
+        with self.element("a", id="__references__"):
             self.append(" ")  # Avoid problem with non-finished element in HTML.
         title = self.tx("References")
         if self.text.subtexts:
-            with self.push("h2"):
+            with self.element("h2"):
                 self.append(title)
         else:
-            with self.push("h3"):
+            with self.element("h3"):
                 self.append(title)
         self.write_references_entries()
 
@@ -135,72 +138,41 @@ class HtmlCompiler(HtmlMixin, Compiler):
         "Write the index section. Only for book."
         assert self.index_terms
         self.write_spacing(6)
-        with self.push("a", id="__index__"):
+        with self.element("a", id="__index__"):
             self.append(" ")  # Avoid problem with non-finished element in HTML.
         title = self.tx("Index")
         if self.text.subtexts:
-            with self.push("h2"):
+            with self.element("h2"):
                 self.append(title)
         else:
-            with self.push("h3"):
+            with self.element("h3"):
                 self.append(title)
         self.write_index_entries()
 
     def write_finalize(self):
         with open(str(self.output_filepath), "w") as outfile:
-            self.document.write(outfile, indent=None, decl="<!DOCTYPE html>")
+            minixml.write(outfile, self.document, indent=0, decl="<!DOCTYPE html>")
 
-    def render_code_block(self, ast):
-        "Render a block of code. It appears that EPUB3 and HTML disagree on this."
-        with self.push("code"):
-            with self.push("pre") as pre:
-                pre["class"] = "codeblock"
-                for child in ast["children"]:
-                    self.render(child)
+    def get_footnote_href(self, token):
+        "Href to the footnote definition for HTML format."
+        return f"#{self.get_footnote_id(token)}"
 
-    def get_footnote_href(self, ast):
-        "Href to the footnote definition in HTML format."
-        return f"#{ast['identifier']}"
+    def get_footnote_id(self, token):
+        "Id for the footnote definition for HTML format."
+        return f"__footnote__{token.meta['textid']}_{token.meta['number']}"
 
-    def get_ref_id(self, name):
-        "Id for the reference in the text."
-        return f"__ref__{self.get_reference_id(name)}"
+    def get_ref_href(self, key, text):
+        "Href to the reference in the text for HTML format."
+        return f"#{self.get_ref_id(key)}"
 
-    def get_ref_href(self, name, text):
-        "Href to the reference in the text."
-        return f"#{self.get_ref_id(name)}"
-
-    def get_reference_id(self, name):
-        "Id for the reference."
-        return f"__reference__{utils.safe(name)}"
-
-    def get_reference_href(self, ast):
-        "Href to the reference."
-        return f"#{self.get_reference_id(ast['name'])}"
-
-    def get_index_id(self, canonical):
-        "Id for the index entry."
-        return f"__index__{utils.safe(canonical)}"
+    def get_reference_href(self, token):
+        "Href to the reference for HTML format."
+        return f"#{self.get_reference_id(token.meta['key'])}"
 
     def get_index_href(self, canonical):
-        "Href to the index entry."
+        "Href to the index entry for HTML format."
         return f"#{self.get_index_id(canonical)}"
 
-    def get_indexed_id(self, canonical):
-        "Id for the index term in the text."
-        return f"__term__{utils.safe(canonical)}"
-
-    def get_indexed_href(self, text, canonical):
-        "Href to the indexed term in the text."
+    def get_indexed_href(self, canonical, text):
+        "Href to the indexed term for the text in HTML format."
         return f"#{self.get_indexed_id(canonical)}"
-
-
-if __name__ == "__main__":
-    from text import Text
-
-    text = Text("no such file")
-    text.frontmatter["title"] = "A title"
-    text.frontmatter["identifier"] = "abc123"
-    text.frontmatter["authors"] = ["Per Kraulis"]
-    compiler = HtmlCompiler(text)
-    compiler.write("test.html")

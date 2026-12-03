@@ -1,6 +1,4 @@
-"""Compile Markdown file(s) to DOCX or PDF. With extensions for hierachy,
-footnotes, indexed terms and references.
-"""
+"Command-line interface to compile Markdown file(s)"
 
 import pathlib
 import time
@@ -62,7 +60,7 @@ class Timer:
 def cli(inputpath, outputpath, docx, pdf, epub3, html, readme):
     "Command-line script to compile Markdown file(s)."
     timer = Timer()
-    click.echo(f"mdc {constants.__version__}")
+    click.echo(f"mdcompile {constants.__version__}")
 
     if not inputpath:
         raise click.UsageError("no inputpath given")
@@ -143,14 +141,14 @@ def cli(inputpath, outputpath, docx, pdf, epub3, html, readme):
 def get_compiler(text, format="docx"):
     "Create and return the compiler for the format."
     match format:
+        case "docx":
+            compiler = DocxCompiler(text)
         case "pdf":
             compiler = PdfCompiler(text)
         case "epub3":
             compiler = Epub3Compiler(text)
         case "html":
             compiler = HtmlCompiler(text)
-        case "docx":
-            compiler = DocxCompiler(text)
         case _:
             raise ValueError(f"unknown format '{format}'")
     return compiler

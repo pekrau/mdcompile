@@ -1,153 +1,48 @@
-"Markdown converters."
+"Markdown parser."
 
-import re
-
-import marko
-import marko.html_renderer
-import marko.ast_renderer
-import marko.inline
-import marko.helpers
-
-import constants
+from markdown_it import MarkdownIt
+from mdit_py_plugins.footnote import footnote_plugin
+from mdit_py_plugins.subscript import sub_plugin
+from mdit_py_plugins.superscript import superscript_plugin
+from mdit_py_plugins.gfm_autolink import gfm_autolink_plugin
+from mdit_index_plugin import index_plugin
+from mdit_reference_plugin import reference_plugin
 
 
-class Subscript(marko.inline.InlineElement):
-    "Markdown extension for subscript."
-
-    pattern = re.compile(r"(?<!~)(~)([^~]+)\1(?!~)")
-    priority = 5
-    parse_children = True
-    parse_group = 2
-
-
-class SubscriptRenderer:
-    "Output subscript text."
-
-    def render_subscript(self, element):
-        return f"<sub>{self.render_children(element)}</sub>"
-
-
-class Superscript(marko.inline.InlineElement):
-    "Markdown extension for superscript."
-
-    pattern = re.compile(r"(?<!\^)(\^)([^\^]+)\1(?!\^)")
-    priority = 5
-    parse_children = True
-    parse_group = 2
+def get_tokens(text, flatten=False):
+    """Create and set up the Markdown parser.
+    Return the list of tokens produced by parsing the Markdown text.
+    If `flatten` is True, replaces `inline` tokens by their children.
+    """
+    md = MarkdownIt("commonmark", {"typographer": True})
+    md.enable("replacements")
+    md = md.use(footnote_plugin)
+    md = md.use(sub_plugin)
+    md = md.use(superscript_plugin)
+    md = md.use(gfm_autolink_plugin)
+    md = md.use(index_plugin)
+    md = md.use(reference_plugin)
+    tokens = md.parse(text)
+    if flatten:
+        return replace_inline(tokens)
+    else:
+        return tokens
 
 
-class SuperscriptRenderer:
-    "Output superscript text."
-
-    def render_superscript(self, element):
-        return f"<sup>{self.render_children(element)}</sup>"
-
-
-class Emdash(marko.inline.InlineElement):
-    "Markdown extension for em-dash."
-
-    pattern = re.compile(r"(\-\-)(?=\s)")
-    parse_children = False
-
-
-class EmdashRenderer:
-    "Output em-dash character."
-
-    def render_emdash(self, element):
-        return constants.EM_DASH
-
-
-class Indexed(marko.inline.InlineElement):
-    "Markdown extension for an indexed term."
-
-    pattern = re.compile(r"\[#(.+?)(\|(.+?))?\]")  # Yes, this isn't quite right.
-    parse_children = False
-
-    def __init__(self, match):
-        self.term = match.group(1).strip()
-        if match.group(3):  # Because of the not-quite-right regexp...
-            self.canonical = " ".join(match.group(3).strip().split())
+def replace_inline(tokens):
+    "Replace an inline token by its children. Handles recursion, but does that happen?"
+    result = []
+    for token in tokens:
+        if token.type == "inline":
+            result.extend(replace_inline(token.children))
         else:
-            self.canonical = " ".join(self.term.split())
+            result.append(token)
+    return result
 
 
-class IndexedRenderer:
-    "Output a link to the index page and item."
-
-    def render_indexed(self, element):
-        if element.term == element.canonical:
-            title = "Indexed"
-        else:
-            title = "Indexed" + ": " + element.canonical
-        return f'<a class="contrast" title="{title}" href="{get_index_href(element.canonical)}">{element.term}</a>'
-
-
-class Reference(marko.inline.InlineElement):
-    "Markdown extension for reference."
-
-    pattern = re.compile(r"\[@(.+?)\]")
-    parse_children = False
-
-    def __init__(self, match):
-        self.name = match.group(1).strip()
-
-
-class ReferenceRenderer:
-    "Output a link to the reference page and item."
-
-    def render_reference(self, element):
-        return f'<strong><a href="/refs/view/{element.id}">{element.name}</a></strong>'
-
-
-class ThematicBreakRenderer:
-    "Thematic break before a paragraph."
-
-    def render_thematic_break(self, element):
-        return '<hr class="break" />\n'
-
-
-def to_ast(content):
-    "Convert Markdown content into an AST (Abstract Syntax Tree) structure."
-    converter = marko.Markdown(renderer=marko.ast_renderer.ASTRenderer)
-    converter.use("footnote")
-    converter.use(
-        marko.helpers.MarkoExtension(
-            elements=[
-                Subscript,
-                Superscript,
-                Emdash,
-                Indexed,
-                Reference,
-            ],
-        )
-    )
-    ast = converter.convert(content)
-    # Corrent the weird left-over class instances in the 'footnotes' list items.
-    for key, value in list(ast["footnotes"].items()):
-        ast["footnotes"][key] = converter.renderer.render_children(value)
-    return ast
-
-
-def to_html(content):
-    converter = marko.Markdown()
-    converter.use("footnote")
-    converter.use(
-        marko.helpers.MarkoExtension(
-            elements=[
-                Subscript,
-                Superscript,
-                Emdash,
-                Indexed,
-                Reference,
-            ],
-            renderer_mixins=[
-                SubscriptRenderer,
-                SuperscriptRenderer,
-                EmdashRenderer,
-                IndexedRenderer,
-                ReferenceRenderer,
-                ThematicBreakRenderer,
-            ],
-        )
-    )
-    return converter.convert(content)
+if __name__ == "__main__":
+    TEXT = """Staggered *markup `both* single`
+"""
+    print()
+    for token in get_tokens(TEXT, flatten=True):
+        print(token.type, token.block, token.map, token.content, token.meta)

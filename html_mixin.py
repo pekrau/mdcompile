@@ -10,18 +10,24 @@ class HtmlMixin:
     "Common methods for EPUB3 and HTML."
 
     @contextmanager
-    def push(self, tag, **attrs):
+    def element(self, tag, **attrs):
         """Context manager for a new element on the stack.
         Create the element with the given tag and attributes in the element
         on the top of the stack and push it onto the stack.
         The element is popped when leaving the context.
         """
-        elem = self.top.create(tag, **attrs)
-        self.stack.append(elem)
         try:
-            yield elem
+            yield self.push(tag, **attrs)
         finally:
             self.pop()
+
+    def push(self, tag, **attrs):
+        """Create the element with the given tag and attributes in the element
+        on the top of the stack and push it onto the stack.
+        """
+        elem = self.top.create(tag, **attrs)
+        self.stack.append(elem)
+        return elem
 
     def pop(self):
         return self.stack.pop()
@@ -37,33 +43,33 @@ class HtmlMixin:
 
     def write_title_page(self):
         "Write the title page content. If no subtexts, all content except references."
-        with self.push("h1"):
+        with self.element("h1"):
             self.append(self.text.title)
         if self.text.subtitle:
-            with self.push("h2"):
+            with self.element("h2"):
                 self.append(self.text.subtitle)
         if self.text.authors:
-            with self.push("h3"):
+            with self.element("h3"):
                 for author in self.text.authors:
                     self.append(author)
                     if author != self.text.authors[-1]:
-                        with self.push("br"):
-                            pass
+                        self.top.create("br")
         if rights := self.text.frontmatter.get("rights"):
-            with self.push("p"):
+            with self.element("p"):
                 self.append(rights)
-        with self.push("p"):
-            with self.push("em"):
+        with self.element("p"):
+            with self.element("em"):
                 self.append(f"{self.tx('Last modification')}: ")
                 self.append(utils.timeformat(self.text.modified))
-        self.render(self.text.ast, level=3)
-        if self.text.footnotes:
-            self.write_spacing(3)
-        self.write_footnotes_text(self.text)
+        for token in self.text.tokens:
+            self.render(token, level=3)
+        if self.footnotes_location != constants.FOOTNOTES_BOOK and self.text.footnotes:
+            self.write_heading(self.tx("Footnotes"), 4)
+            self.write_footnotes(self.text)
 
     def write_heading(self, heading, level, target=None):
         "Write heading at the specified level."
-        with self.push(f"h{min(level, constants.MAX_LEVEL)}"):
+        with self.element(f"h{min(level, constants.MAX_LEVEL)}"):
             self.append(heading)
 
     def write_references_entries(self):
@@ -71,27 +77,27 @@ class HtmlMixin:
         assert self.referenced
         references = sorted(self.referenced.items())
         if self.reference_usage:
-            for name, reference in references:
-                with self.push("dl"): # Equivalent to <p> element in display, apparently.
-                    with self.push("dt"):
-                        self.write_reference_entry(name, reference)
-                    with self.push("dd"):
+            for key, reference in references:
+                # Equivalent to <p> element in display, apparently.
+                with self.element("dl"):
+                    with self.element("dt"):
+                        self.write_reference_entry(key, reference)
+                    with self.element("dd"):
                         for text in reference["texts"]:
-                            with self.push("a") as a:
-                                a["href"] = self.get_ref_href(name, text)
+                            with self.element("a") as a:
+                                a["href"] = self.get_ref_href(key, text)
                                 a["class"] = "contrast"
                                 a.append(text.ordinal_title)
                             if text is not reference["texts"][-1]:
-                                with self.push("br"):
-                                    pass
+                                self.top.create("br")
         else:
-            for name, reference in references:
-                with self.push("p"):
-                    self.write_reference_entry(name, reference)
+            for key, reference in references:
+                with self.element("p"):
+                    self.write_reference_entry(key, reference)
 
-    def write_reference_entry(self, name, reference):
+    def write_reference_entry(self, key, reference):
         "Write out a single reference entry."
-        with self.push("a", id=self.get_reference_id(name)):
+        with self.element("a", id=self.get_reference_id(key)):
             self.append(" ")  # Avoid problem with non-finished element in HTML.
         # Authors.
         count = len(reference["authors"])
@@ -116,7 +122,7 @@ class HtmlMixin:
         # External link.
         if url := reference.get("url"):
             self.append(" ")
-            with self.push("a", href=url):
+            with self.element("a", href=url):
                 self.append(url)
         # Cross-references to other databases.
         for key, (label, template) in constants.EXTERNAL_LINKS.items():
@@ -126,7 +132,7 @@ class HtmlMixin:
                 pass
             else:
                 self.append(" ")
-                with self.push("a", href=template.format(value=value)):
+                with self.element("a", href=template.format(value=value)):
                     self.append(f"{label}:{value}")
 
     def write_reference_entry_article(self, reference):
@@ -135,11 +141,11 @@ class HtmlMixin:
         self.append(".")
         if journal := reference.get("journal"):
             self.append(" ")
-            with self.push("em"):
+            with self.element("em"):
                 self.append(journal)
         if volume := reference.get("volume"):
             self.append(" ")
-            with self.push("em"):
+            with self.element("em"):
                 self.append(volume)
         if issue := reference.get("number"):
             self.append(f" ({issue})")
@@ -149,7 +155,7 @@ class HtmlMixin:
 
     def write_reference_entry_book(self, reference):
         "Write title and bibliographic data for reference of type 'book'."
-        with self.push("em"):
+        with self.element("em"):
             self.append(reference["title"].rstrip("."))
             self.append(".")
         if publisher := reference.get("publisher"):
@@ -169,7 +175,7 @@ class HtmlMixin:
         if published := reference.get("published"):
             self.append(f" {self.tx('published')} {published}")
         if href := reference.get("href"):
-            with self.push("a", href=href):
+            with self.element("a", href=href):
                 self.append(href)
             if accessed := reference.get("accessed"):
                 self.append(f" ({self.tx('accessed')} {accessed})")
@@ -180,213 +186,195 @@ class HtmlMixin:
         assert self.text.subtexts
         assert self.index_terms
         items = sorted(self.index_terms.items(), key=lambda i: i[0].casefold())
-        with self.push("dl"):
+        with self.element("dl"):
             for canonical, texts in items:
-                with self.push("dt"):
-                    with self.push("a", id=self.get_index_id(canonical)):
-                        # Avoid problem with non-finished element in HTML.
-                        self.append(" ")
+                texts = sorted(texts, key=lambda t: t.ordinal)
+                with self.element("dt", id=self.get_index_id(canonical)):
                     self.append(canonical)
-                with self.push("dd"):
+                with self.element("dd"):
                     for text in texts:
-                        with self.push("a") as a:
-                            a["href"] = href = self.get_indexed_href(text, canonical)
+                        with self.element("a") as a:
+                            a["href"] = self.get_indexed_href(canonical, text)
                             a["class"] = "contrast"
                             a.append(text.ordinal_title)
                         if text is not texts[-1]:
-                            with self.push("br"):
-                                pass
+                            self.top.create("br")
 
     def write_spacing(self, spacing):
-        with self.push("hr", style=f"border-width: 0.2em; margin-top: {spacing}em;"):
-            pass
+        self.top.create("hr", style=f"border-width: 0.2em; margin: {spacing / 2.0}em 4em;")
 
-    def render_document(self, ast):
-        "Render the contents of the text."
-        for child in ast["children"]:
-            self.render(child)
+    def render_heading_open(self, token):
+        level = min(self.level + len(token.markup), constants.MAX_LEVEL)
+        self.push(f"h{level}")
 
-    def render_heading(self, ast):
-        "Heading in the text."
-        level = min(self.level + ast["level"], constants.MAX_LEVEL)
-        with self.push(f"h{level}"):
-            for child in ast["children"]:
-                self.render(child)
+    def render_heading_close(self, token):
+        self.pop()
 
-    def render_paragraph(self, ast):
-        "A paragraph in the text."
-        with self.push("p"):
-            if fn := self.within_footnote:
-                if not fn.get("started"):
-                    with self.push("a", id=fn["identifier"]):
-                        self.append(
-                            " "
-                        )  # Avoid problem with non-finished element in HTML.
-                    with self.push("strong"):
-                        self.append(str(fn["number"]))
-                        self.append(". ")
-                    fn["started"] = True
-            if self.paragraph_number is not None:
-                self.paragraph_number += 1
-                with self.push("mark"):
-                    self.append(str(self.paragraph_number))
-                    self.append(" ")
-            for child in ast["children"]:
-                self.render(child)
+    def render_paragraph_open(self, token):
+        self.push("p")
+        # Footnote number, if first paragraph in footnote definition.
+        if number := token.meta.get("number"):
+            with self.element("strong", id=self.get_footnote_id(token)):
+                self.append(f"{number}. ")
+        # Paragraph number.
+        if self.paragraph_number is not None:
+            self.paragraph_number += 1
+            with self.element("mark"):
+                self.append(str(self.paragraph_number))
+                self.append(" ")
 
-    def render_raw_text(self, ast):
-        "Render simple text content."
-        self.append(ast["children"])
+    def render_paragraph_close(self, token):
+        self.pop()
 
-    def render_quote(self, ast):
-        "Render a quote block."
-        with self.push("blockquote"):
-            for child in ast["children"]:
-                self.render(child)
+    def render_text(self, token):
+        self.append(token.content)
 
-    def render_code_span(self, ast):
-        "Render a stretch of code."
-        with self.push("code"):
-            self.append(ast["children"])
+    def render_softbreak(self, token):
+        self.append(" ")
 
-    def render_code_block(self, ast):
-        "Render a block of code. It appears that EPUB3 and HTML disagree on this."
-        raise NotImplementedError
+    def render_hardbreak(self, token):
+        self.top.create("br")
 
-    def render_image(self, ast):
-        "Render an image."
-        raise NotImplementedError
+    def render_code_inline(self, token):
+        with self.element("code"):
+            self.append(token.content)
 
-    def render_emphasis(self, ast):
-        "Render emphasis, i.e. italic text."
-        with self.push("em"):
-            for child in ast["children"]:
-                self.render(child)
+    def render_em_open(self, token):
+        self.push("em")
 
-    def render_strong_emphasis(self, ast):
-        "Render strong emphasis, i.e. bold text."
-        with self.push("strong"):
-            for child in ast["children"]:
-                self.render(child)
+    def render_em_close(self, token):
+        self.pop()
 
-    def render_subscript(self, ast):
-        "Render subscript."
-        with self.push("sub"):
-            for child in ast["children"]:
-                self.render(child)
+    def render_strong_open(self, token):
+        self.push("strong")
 
-    def render_superscript(self, ast):
-        "Render superscript."
-        with self.push("sup"):
-            for child in ast["children"]:
-                self.render(child)
+    def render_strong_close(self, token):
+        self.pop()
 
-    def render_emdash(self, ast):
-        "Render and em-dash character."
-        self.append(constants.EM_DASH)
+    def render_sub_open(self, token):
+        self.push("sub")
 
-    def render_line_break(self, ast):
-        "Render a line break."
-        if ast.get("soft"):
-            self.append(" ")
-        else:
-            with self.push("br"):
-                pass
+    def render_sub_close(self, token):
+        self.pop()
 
-    def render_thematic_break(self, ast):
-        "Render a thematic break, i.e. a horizontal line."
-        with self.push("hr"):
-            pass
+    def render_sup_open(self, token):
+        self.push("sup")
 
-    def render_link(self, ast):
-        "Render a link to a URL."
-        with self.push("a", href=ast["dest"], target="_blank"):
-            for child in ast["children"]:
-                self.render(child)
+    def render_sup_close(self, token):
+        self.pop()
 
-    def render_list(self, ast):
-        "Render a list, ordered or unordered."
-        if ast["ordered"]:
-            with self.push("ol"):
-                for child in ast["children"]:
-                    self.render(child)
-        else:
-            with self.push("ul"):
-                for child in ast["children"]:
-                    self.render(child)
+    def render_hr(self, token):
+        self.top.create("hr")
 
-    def render_list_item(self, ast):
-        "Render an item in  list."
-        with self.push("li"):
-            for child in ast["children"]:
-                self.render(child)
+    def render_link_open(self, token):
+        a = self.push("a")
+        if href := token.attrs.get("href"):
+            a["href"] = href
+        if title := token.attrs.get("title"):
+            a["title"] = title
 
-    def render_indexed(self, ast):
-        "Render an indexed word or phrase."
-        with self.push("a") as a:
-            a["href"] = self.get_index_href(ast["canonical"])
-            a["class"] = "contrast"
-            self.append(ast["term"])
-            if not ast.get("multiple"):
-                a["id"] = self.get_indexed_id(ast["canonical"])
+    def render_link_close(self, token):
+        self.pop()
 
-    def render_footnote_ref(self, ast):
-        "Render a reference to a footnote."
-        with self.push("sup"):
-            with self.push("a") as a:
-                a["href"] = self.get_footnote_href(ast)
+    def render_bullet_list_open(self, token):
+        self.push("ul")
+
+    def render_bullet_list_close(self, token):
+        self.pop()
+
+    def render_ordered_list_open(self, token):
+        self.push("ol")
+
+    def render_ordered_list_close(self, token):
+        self.pop()
+
+    def render_list_item_open(self, token):
+        self.push("li")
+
+    def render_list_item_close(self, token):
+        self.pop()
+
+    def render_blockquote_open(self, token):
+        self.push("blockquote")
+
+    def render_blockquote_close(self, token):
+        self.pop()
+
+    def render_code_block(self, token):
+        with self.element("pre"):
+            with self.element("code"):
+                self.append(token.content)
+
+    def render_fence(self, token):
+        with self.element("pre"):
+            with self.element("code"):
+                self.append(token.content)
+
+    def render_footnote_ref(self, token):
+        with self.element("sup"):
+            with self.element("a", href=self.get_footnote_href(token)):
+                with self.element("strong"):
+                    self.append(token.meta["number"])
+
+    def render_footnote_anchor(self, token):
+        pass
+
+    def render_reference(self, token):
+        key = token.meta["key"]
+        if reference := self.referenced.get(key):
+            with self.element("a") as a:
+                a["href"] = self.get_reference_href(token)
+                a["id"] = self.get_ref_id(key)
                 a["class"] = "contrast"
-                with self.push("strong"):
-                    self.append(str(ast["number"]))
-
-    def render_reference(self, ast):
-        "Render a reference in the text."
-        if reference := self.referenced.get(ast["name"]):
-            with self.push("a") as a:
-                a["href"] = self.get_reference_href(ast)
-                a["class"] = "contrast"
-                self.append(ast["name"])
-                if not ast.get("multiple"):
-                    a["id"] = self.get_ref_id(ast["name"])
+                a.append(key)
             if self.reference_title:
                 self.append(": ")
-                with self.push("em"):
+                with self.element("em"):
                     self.append(reference["title"])
-        else:
-            self.append(ast["name"])
 
-    def get_footnote_href(self, ast):
+    def render_index(self, token):
+        if canonical := token.meta.get("canonical"):
+            # There is an index, since it is a book.
+            with self.element("a") as a:
+                a["href"] = self.get_index_href(canonical)
+                a["id"] = self.get_indexed_id(canonical)
+                a["class"] = "contrast"
+                a.append(token.content)
+        else:  # No index, since it is an essay.
+            self.append(token.content)
+
+    def get_footnote_id(self, token):
+        "Id for the footnote definition."
+        raise NotImplemented
+
+    def get_footnote_href(self, token):
         "Href to the footnote definition."
         raise NotImplemented
 
-    def get_ref_id(self, name):
+    def get_ref_id(self, key):
         "Id for the reference in the text."
-        raise NotImplemented
+        return f"__ref__{self.get_reference_id(key)}"
 
-    def get_ref_href(self, name, text):
+    def get_ref_href(self, key, text):
         "Href to the reference in the text."
         raise NotImplemented
 
-    def get_reference_id(self, name):
+    def get_reference_id(self, key):
         "Id for the reference."
-        raise NotImplemented
+        return f"__reference__{utils.safe(key)}"
 
-    def get_reference_href(self, ast):
+    def get_reference_href(self, token):
         "Href to the reference."
         raise NotImplemented
 
     def get_index_id(self, canonical):
         "Id for the index entry."
-        raise NotImplemented
-
-    def get_index_href(self, canonical):
-        "Href to the index entry."
-        raise NotImplemented
+        return f"__index__{utils.safe(canonical)}"
 
     def get_indexed_id(self, canonical):
         "Id for the index term in the text."
-        raise NotImplemented
+        return f"__term__{utils.safe(canonical)}"
 
-    def get_indexed_href(self, text, canonical):
+    def get_indexed_href(self, canonical, text):
         "Href to the indexed term in the text."
         raise NotImplemented

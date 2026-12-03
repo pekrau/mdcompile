@@ -1,9 +1,8 @@
 "Constants."
 
-import re
+__version__ = "0.10.0"
 
-VERSION = (0, 9, 11)
-__version__ = ".".join([str(n) for n in VERSION])
+import re
 
 FRONTMATTER = re.compile(r"^---([\n\r].*?[\n\r])---[\n\r](.*)$", re.DOTALL)
 

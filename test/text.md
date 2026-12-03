@@ -4,15 +4,17 @@ subtitle: Checking the features.
 authors:
 - Per Kraulis
 language: en
-footnotes-location: chapter
-description: A description of the test files.
+description: This should be a description of the test files.
 subject: mdcompile, test, book
 rights: Copyright (C) 2026 Per Kraulis
 exclude:
 - essay.md
+footnotes-location: chapter
 ---
 > The purpose of writing is to inflate weak ideas.
 >
-> Calvin & Hobbes
+> Calvin & Hobbes [^quote]
 
 This is a test. Two chapters follow.
+
+[^quote]: From the Calvin & Hobbes comic strip.
