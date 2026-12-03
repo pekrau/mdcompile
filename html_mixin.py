@@ -67,7 +67,7 @@ class HtmlMixin:
             self.write_heading(self.tx("Footnotes"), 4)
             self.write_footnotes(self.text)
 
-    def write_heading(self, heading, level, target=None):
+    def write_heading(self, heading, level):
         "Write heading at the specified level."
         with self.element(f"h{min(level, constants.MAX_LEVEL)}"):
             self.append(heading)

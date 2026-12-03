@@ -48,7 +48,7 @@ class HtmlCompiler(HtmlMixin, Compiler):
     def write_toc(self):
         "Write the table of contents (TOC)."
         self.write_spacing(5)
-        with self.element("h1"):
+        with self.element("h1", id="__contents__"):
             self.append(self.tx("Contents"))
         with self.element("ol", style="list-style-type: none;"):
             for subtext in self.text.subtexts:
@@ -93,6 +93,16 @@ class HtmlCompiler(HtmlMixin, Compiler):
             constants.MAX_LEVEL - min(text.level, constants.MAX_LEVEL) + 1
         )
         self.top.create("span", id=text.identifier)
+
+    def write_heading(self, heading, level):
+        "Write heading at the specified level."
+        with self.element(f"h{min(level, constants.MAX_LEVEL)}"):
+            self.append(heading)
+            self.append(" ")
+            with self.element("a") as a:
+                a["href"] = "#__contents__"
+                a["style"] = "text-decoration: none;"
+                self.append("⤴︎")
 
     def write_footnotes_chapter(self, text):
         "Write out footnotes for the chapter, if this mode, and if any footnotes."

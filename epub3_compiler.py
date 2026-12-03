@@ -90,6 +90,11 @@ a.contrast {
             text.supertext.section.add_section(self.current_section)
         self.stack = [self.current_section.body]
 
+    def write_heading(self, heading, level, target=None):
+        "Write heading at the specified level."
+        with self.element(f"h{min(level, constants.MAX_LEVEL)}"):
+            self.append(heading)
+
     def write_footnotes_chapter(self, text):
         "Write out footnotes for the chapter, if that mode and any footnotes."
         if not self.footnotes_location == constants.FOOTNOTES_CHAPTER:
