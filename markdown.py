@@ -41,8 +41,13 @@ def replace_inline(tokens):
 
 
 if __name__ == "__main__":
-    TEXT = """Staggered *markup `both* single`
+    TEXT = """- List item 1
+- List item 2
+
+1. Second list 1
+
+2. Second list 2
 """
     print()
     for token in get_tokens(TEXT, flatten=True):
-        print(token.type, token.block, token.map, token.content, token.meta)
+        print(token.type, token.hidden, token.content, token.meta)

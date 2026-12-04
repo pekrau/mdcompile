@@ -64,7 +64,9 @@ class HtmlMixin:
         for token in self.text.tokens:
             self.render(token, level=3)
         if self.footnotes_location != constants.FOOTNOTES_BOOK and self.text.footnotes:
-            self.write_heading(self.tx("Footnotes"), 4)
+            self.write_spacing(2)
+            with self.element("h4"):
+                self.append(self.tx("Footnotes"))
             self.write_footnotes(self.text)
 
     def write_heading(self, heading, level):
@@ -211,7 +213,8 @@ class HtmlMixin:
         self.pop()
 
     def render_paragraph_open(self, token):
-        self.push("p")
+        if not token.hidden:    # Tight list: do not output paragraph for it.
+            self.push("p")
         # Footnote number, if first paragraph in footnote definition.
         if number := token.meta.get("number"):
             with self.element("strong", id=self.get_footnote_id(token)):
@@ -224,7 +227,8 @@ class HtmlMixin:
                 self.append(" ")
 
     def render_paragraph_close(self, token):
-        self.pop()
+        if not token.hidden:    # Tight list: paragraph not output for it.
+            self.pop()
 
     def render_text(self, token):
         self.append(token.content)
@@ -277,13 +281,13 @@ class HtmlMixin:
         self.pop()
 
     def render_bullet_list_open(self, token):
-        self.push("ul")
+        self.push("ul", style="margin-bottom: 0.5em;")
 
     def render_bullet_list_close(self, token):
         self.pop()
 
     def render_ordered_list_open(self, token):
-        self.push("ol")
+        self.push("ol", style="margin-bottom: 0.5em;")
 
     def render_ordered_list_close(self, token):
         self.pop()

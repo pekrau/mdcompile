@@ -50,7 +50,7 @@ class HtmlCompiler(HtmlMixin, Compiler):
         self.write_spacing(5)
         with self.element("h1", id="__contents__"):
             self.append(self.tx("Contents"))
-        with self.element("ol", style="list-style-type: none;"):
+        with self.element("ol", style="list-style-type: none; margin-bottom: 0.5em;"):
             for subtext in self.text.subtexts:
                 self.write_toc_subtext(subtext)
             if (
@@ -83,7 +83,7 @@ class HtmlCompiler(HtmlMixin, Compiler):
                 a["class"] = "contrast"
                 a.append(text.ordinal_title)
             if text.subtexts:
-                with self.element("ol", style="list-style-type: none;"):
+                with self.element("ol", style="list-style-type: none; margin-bottom: 0.5em;"):
                     for subtext in text.subtexts:
                         self.write_toc_subtext(subtext)
 
@@ -94,9 +94,9 @@ class HtmlCompiler(HtmlMixin, Compiler):
         )
         self.top.create("span", id=text.identifier)
 
-    def write_heading(self, heading, level):
+    def write_heading(self, heading, level, **kwargs):
         "Write heading at the specified level."
-        with self.element(f"h{min(level, constants.MAX_LEVEL)}"):
+        with self.element(f"h{min(level, constants.MAX_LEVEL)}", **kwargs):
             self.append(heading)
             self.append(" ")
             with self.element("a") as a:
@@ -122,8 +122,7 @@ class HtmlCompiler(HtmlMixin, Compiler):
         if not self.text.footnotes:
             return
         self.write_spacing(5)
-        with self.element("h2", id="__footnotes__"):
-            self.append(self.tx("Footnotes"))
+        self.write_heading(self.tx("Footnotes"), 2, id="__footnotes__")
         self.write_footnotes(self.text)
 
     def write_references(self):
@@ -137,11 +136,9 @@ class HtmlCompiler(HtmlMixin, Compiler):
             self.append(" ")  # Avoid problem with non-finished element in HTML.
         title = self.tx("References")
         if self.text.subtexts:
-            with self.element("h2"):
-                self.append(title)
+            self.write_heading(title, 2)
         else:
-            with self.element("h3"):
-                self.append(title)
+            self.write_heading(title, 3)
         self.write_references_entries()
 
     def write_index(self):
@@ -152,11 +149,9 @@ class HtmlCompiler(HtmlMixin, Compiler):
             self.append(" ")  # Avoid problem with non-finished element in HTML.
         title = self.tx("Index")
         if self.text.subtexts:
-            with self.element("h2"):
-                self.append(title)
+            self.write_heading(title, 2)
         else:
-            with self.element("h3"):
-                self.append(title)
+            self.write_heading(title, 3)
         self.write_index_entries()
 
     def write_finalize(self):

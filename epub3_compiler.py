@@ -90,7 +90,7 @@ a.contrast {
             text.supertext.section.add_section(self.current_section)
         self.stack = [self.current_section.body]
 
-    def write_heading(self, heading, level, target=None):
+    def write_heading(self, heading, level):
         "Write heading at the specified level."
         with self.element(f"h{min(level, constants.MAX_LEVEL)}"):
             self.append(heading)

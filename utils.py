@@ -6,7 +6,7 @@ import unicodedata
 
 import constants
 
-SAFE_CHARACTERS = set(string.ascii_letters + string.digits)  # Blank is not safe.
+SAFE_CHARACTERS = set(string.ascii_letters + string.digits + "-_")  # Blank is not safe.
 
 
 def safe(s, casefold=True):

@@ -11,15 +11,15 @@ the [#sulfate] ion.[^chemistry]
 
 [^chemistry]: Reference to Wikipedia required?
 
-Here is a an unordered list:
+Here is a an unordered loose list:
 
 - First item.
+
 - Second item.
-   - Start of sublist.
-   - Next item in sublist.
+
 - Third item.
 
-This is an ordered list:
+This is a tight ordered list with a sublist:
 
 1. Primero
 2. Due
