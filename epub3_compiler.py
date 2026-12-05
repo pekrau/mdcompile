@@ -64,9 +64,6 @@ a.contrast {
         )
         self.document.add_style("standard", self.STANDARD_CSS)
 
-        self.stack = []
-        self.within_footnote = None
-
     def write_toc(self):
         "Set up TOC. Not needed; 'self.document.write' generates the TOC."
         pass
@@ -148,8 +145,12 @@ a.contrast {
         "Write the EPUB3 contents to file."
         self.document.write(self.output_filepath)
 
+    def get_footnote_id(self, token):
+        "Id for the footnote definition."
+        return f"__footnote__{token.meta['number']}"
+
     def get_footnote_href(self, token):
-        "Href to the footnote definition in EPUB3 format."
+        "Href to the footnote definition."
         match self.footnotes_location:
             case constants.FOOTNOTES_TEXT:
                 result = f"#{self.get_footnote_id(token)}"
@@ -163,27 +164,23 @@ a.contrast {
                 result = f"{self.tx('Footnotes')}.xhtml#{self.get_footnote_id(token)}"
         return result
 
-    def get_footnote_id(self, token):
-        "Id for the footnote definition for EPUB3 format."
-        return f"__footnote__{token.meta['number']}"
-
     def get_ref_href(self, key, text):
-        "Href to the reference in the text for EPUB3 format."
+        "Href to the reference in the text."
         return f"{text.identifier}.xhtml#{self.get_ref_id(key)}"
 
     def get_reference_href(self, token):
-        "Href to the reference for EPUB3 format."
+        "Href to the reference."
         if self.text.subtexts:
             return f"{self.tx('References')}.xhtml#{self.get_reference_id(token.meta['key'])}"
         else:
             return f"#{self.get_reference_id(token.meta['key'])}"
 
     def get_index_href(self, canonical):
-        "Href to the index entry for EPUB3 format."
+        "Href to the index entry."
         # Used only when more than one subtext, i.e. a book.
         assert self.text.subtexts
         return f"{self.tx('Index')}.xhtml#{self.get_index_id(canonical)}"
 
     def get_indexed_href(self, canonical, text):
-        "Href to the indexed term in the text in EPUB3 format."
+        "Href to the indexed term in the text."
         return f"{text.identifier}.xhtml#{self.get_indexed_id(canonical)}"

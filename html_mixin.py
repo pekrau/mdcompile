@@ -61,8 +61,7 @@ class HtmlMixin:
             with self.element("em"):
                 self.append(f"{self.tx('Last modification')}: ")
                 self.append(utils.timeformat(self.text.modified))
-        for token in self.text.tokens:
-            self.render(token, level=3)
+        self.write_text_tokens(self.text)
         if self.footnotes_location != constants.FOOTNOTES_BOOK and self.text.footnotes:
             self.write_spacing(2)
             with self.element("h4"):
@@ -337,6 +336,8 @@ class HtmlMixin:
                 self.append(": ")
                 with self.element("em"):
                     self.append(reference["title"])
+        else:                   # Just output the key as-is.
+            self.append(key)
 
     def render_index(self, token):
         if canonical := token.meta.get("canonical"):
@@ -346,7 +347,8 @@ class HtmlMixin:
                 a["id"] = self.get_indexed_id(canonical)
                 a["class"] = "contrast"
                 a.append(token.content)
-        else:  # No index, since it is an essay.
+        else:
+            # No index, since it is an essay.
             self.append(token.content)
 
     def get_footnote_id(self, token):

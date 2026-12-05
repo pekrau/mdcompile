@@ -101,7 +101,6 @@ class PdfCompiler(Compiler):
 
         # Initial values.
         self.toc = None
-        self.within_footnote = False
         self.flowables = []
 
     def write_heading(self, heading, level):
@@ -132,12 +131,13 @@ class PdfCompiler(Compiler):
         )
         # Spacer beneath header items.
         self.flowables.append(Spacer(0, 20))
-        self.render(self.text.ast, level=3)
-        if self.text.footnotes:
+        self.write_text_tokens(self.text)
+        if self.footnotes_location != constants.FOOTNOTES_BOOK and self.text.footnotes:
+            self.flowables.append(Spacer(0, 20))
             self.flowables.append(
-                HRFlowable(width="100%", color="lightgrey", spaceBefore=30)
+                Paragraph(self.tx("Footnotes"), style=self.stylesheet["Heading4"])
             )
-        self.write_footnotes_text(self.text)
+            self.write_footnotes(self.text)
 
     def write_toc(self):
         "Write the table of contents. For PDF, setting up the predefined TOC handling."
@@ -333,13 +333,165 @@ class PdfCompiler(Compiler):
         canvas.drawString(width - 84, height - 56, str(doc.page))
         canvas.restoreState()
 
-    def render_document(self, ast):
+    def write_text_tokens(self, text):
+        "Process the tokens of the text."
+        self.current_footnote = None
         self.within_quote = False
-        self.within_code = False
         self.stack = []
         self.list_stack = []
-        for child in ast["children"]:
-            self.render(child)
+        for token in text.tokens:
+            self.render(token, level=text.level + 2)
+
+    def render_heading_open(self, token):
+        level = min(self.level + int(token.tag[1]), constants.MAX_LEVEL)
+        self.push(f"Heading{level}")
+
+    def render_heading_close(self, token):
+        self.pop()
+
+    def render_paragraph_open(self, token):
+        self.push()
+        if fn := self.current_footnote:
+            if not fn.get("started"):
+                self.append(f'<a name="{self.get_footnote_id(token)}"/>')
+                self.append(
+                    f'<a href="{self.get_footnote_href(token)}" underline="1" color="black"><strong>{fn["ref"].meta["number"]}.</strong></a> '
+                )
+
+        # Prepend paragraph number.
+        if self.paragraph_number is not None:
+            self.paragraph_number += 1
+            self.append(f'<font face="courier" bgcolor="yellow">{self.paragraph_number} </font>')
+
+    def render_paragraph_close(self, token):
+        # Set the style of the paragraph.
+        if self.within_quote:
+            self.pop(stylename="Quote")
+        elif fn := self.current_footnote:
+            if fn.get("started"):  # Continuing footnote definition.
+                self.pop(stylename="Footnote subsequent")
+            else:  # Starting footnote definition.
+                self.pop(stylename="Footnote")
+                fn["started"] = True
+        else:
+            self.pop()
+
+    def render_text(self, token):
+        self.append(token.content)
+
+    def render_softbreak(self, token):
+        self.append(" ")
+
+    def render_hardbreak(self, token):
+        self.append("<br/>")
+
+    def render_code_inline(self, token):
+        self.append(f'<font face="Courier">{token.content}</font>')
+
+    def render_em_open(self, token):
+        self.append("<em>")
+
+    def render_em_close(self, token):
+        self.append("</em>")
+
+    def render_strong_open(self, token):
+        self.append("<strong>")
+
+    def render_strong_close(self, token):
+        self.append("</strong>")
+
+    def render_sub_open(self, token):
+        self.append("<sub>")
+
+    def render_sub_close(self, token):
+        self.append("</sub>")
+
+    def render_sup_open(self, token):
+        self.append("<sup>")
+
+    def render_sup_close(self, token):
+        self.append("</sup>")
+
+    def render_hr(self, token):
+        self.flowables.append(
+            HRFlowable(
+                width="60%",
+                color="black",
+                spaceBefore=15,
+                spaceAfter=20,
+            )
+        )
+
+    def render_link_open(self, token):
+        self.append(f'<a href="{token.attrs["href"]}" underline="1" color="blue">')
+
+    def render_link_close(self, token):
+        self.append("</a>")
+
+    def render_bullet_list_open(self, token):
+        self.list_stack.append([])
+
+    def render_bullet_list_close(self, token):
+        flowable = ListFlowable(self.list_stack.pop(), style=self.stylesheet["UnorderedList"])
+        if self.list_stack:
+            self.list_stack[-1].append(flowable)
+        else:
+            self.flowables.append(flowable)
+
+    def render_ordered_list_open(self, token):
+        self.list_stack.append([])
+
+    def render_ordered_list_close(self, token):
+        flowable = ListFlowable(self.list_stack.pop(), style=self.stylesheet["OrderedList"])
+        if self.list_stack:
+            self.list_stack[-1].append(flowable)
+        else:
+            self.flowables.append(flowable)
+
+    def render_list_item_open(self, token):
+        self.list_stack.append([])
+
+    def render_list_item_close(self, token):
+        self.list_stack[-1].append(ListItem(self.list_stack.pop()))
+
+    def render_blockquote_open(self, token):
+        self.push("Quote")
+        self.within_quote = True
+
+    def render_blockquote_close(self, token):
+        self.within_quote = False
+        self.pop()
+
+    def render_code_block(self, token):
+        self.flowables.append(Preformatted(token.content, style=self.stylesheet["Code"]))
+
+    def render_fence(self, token):
+        self.flowables.append(Preformatted(token.content, style=self.stylesheet["Code"]))
+
+    def render_footnote_ref(self, token):
+        self.append(
+            f'<strong><sup><a href="{self.get_footnote_href(token)}" underline="1" color="black">{token.meta["number"]}</a></sup></strong>'
+        )
+
+    def render_footnote_anchor(self, token):
+        pass
+
+    def render_reference(self, token):
+        key = token.meta["key"]
+        if reference := self.referenced.get(key):
+            self.append(f'<a href="{self.get_reference_href(token)}" underline="1" color="black">{key}</a>')
+            if self.reference_title:
+                self.append(f": <em>{reference['title']}</em>")
+        else:
+            self.append(key)
+
+    def render_index(self, token):
+        if canonical := token.meta.get("canonical"):
+            # There is an index, since it is a book.
+            self.append(f'<a href="{self.get_index_href(canonical)}" underline="1" color="black">{token.content}</a>')
+        else:
+            # No index, since it is an essay.
+            self.append(token.content)
 
     def push(self, stylename="Normal", preformatted=False):
         "Push new container for text in a paragraph onto the stack."
@@ -377,171 +529,41 @@ class PdfCompiler(Compiler):
         "Append text to the container on top of the stack."
         self.stack[-1][0].append(text)
 
-    def render_heading(self, ast):
-        level = min(self.level + ast["level"], constants.MAX_LEVEL)
-        self.push(f"Heading{level}")
-        for child in ast["children"]:
-            self.render(child)
-        self.pop()
+    def get_footnote_id(self, token):
+        "Id for the footnote definition."
+        return f"__footnote__{token.meta['textid']}_{token.meta['number']}"
 
-    def render_paragraph(self, ast):
-        self.push()
-        if fn := self.within_footnote:
-            if not fn.get("started"):
-                self.append(f'<a name="{fn["identifier"]}"/>')
-                self.append(
-                    f'<a href="#{fn["identifier"]}-ref" underline="1" color="black"><strong>{fn["number"]}.</strong></a> '
-                )
+    def get_footnote_href(self, token):
+        "Href to the footnote definition."
+        return f"#{self.get_footnote_id(token)}"
 
-        # Prepend paragraph number.
-        if self.paragraph_number is not None:
-            self.paragraph_number += 1
-            self.append('<font face="courier">')
-            self.append(f"({self.paragraph_number})")
-            self.append("</font> ")
+    def get_ref_id(self, key):
+        "Id for the reference in the text."
+        return f"__ref__{self.get_reference_id(key)}"
 
-        for child in ast["children"]:
-            self.render(child)
+    def get_ref_href(self, key, text):
+        "Href to the reference in the text."
+        return f"#{self.get_ref_id(key)}"
 
-        # Set the style of the paragraph.
-        if self.within_quote:
-            self.pop(stylename="Quote")
-        elif self.within_code:
-            self.pop(stylename="Code", preformatted=True)
-        elif fn := self.within_footnote:
-            if fn.get("started"):  # Continuing footnote definition.
-                self.pop(stylename="Footnote subsequent")
-            else:  # Starting footnote definition.
-                self.pop(stylename="Footnote")
-                fn["started"] = True
-        else:
-            self.pop()
-
-    def render_raw_text(self, ast):
-        self.append(ast["children"])
-
-    def render_quote(self, ast):
-        self.push("Quote")
-        self.within_quote = True
-        for child in ast["children"]:
-            self.render(child)
-        self.within_quote = False
-        self.pop()
-
-    def render_code_span(self, ast):
-        self.append('<font face="Courier">')
-        self.append(ast["children"])
-        self.append("</font>")
-
-    def render_code_block(self, ast):
-        self.push("Code", preformatted=True)
-        self.within_code = True
-        for child in ast["children"]:
-            self.render(child)
-        self.within_code = False
-        self.pop()
-
-    def render_emphasis(self, ast):
-        self.append("<em>")
-        for child in ast["children"]:
-            self.render(child)
-        self.append("</em>")
-
-    def render_strong_emphasis(self, ast):
-        self.append("<strong>")
-        for child in ast["children"]:
-            self.render(child)
-        self.append("</strong>")
-
-    def render_superscript(self, ast):
-        self.append("<sup>")
-        for child in ast["children"]:
-            self.render(child)
-        self.append("</sup>")
-
-    def render_subscript(self, ast):
-        self.append("<sub>")
-        for child in ast["children"]:
-            self.render(child)
-        self.append("</sub>")
-
-    def render_emdash(self, ast):
-        self.append(constants.EM_DASH)
-
-    def render_line_break(self, ast):
-        if ast["soft"]:
-            self.append(" ")
-        else:
-            self.append("<br/>")
-
-    def render_thematic_break(self, ast):
-        self.flowables.append(
-            HRFlowable(
-                width="60%",
-                color="black",
-                spaceBefore=15,
-                spaceAfter=20,
-            )
-        )
-
-    def render_link(self, ast):
-        self.append(f'<a href="{ast["dest"]}" underline="1" color="blue">')
-        for child in ast["children"]:
-            self.render(child)
-        self.append("</a>")
-
-    def render_list(self, ast):
-        self.list_stack.append([])
-        for child in ast["children"]:
-            self.render(child)
-        # Currently not used: ast["bullet"], ast["start"], ast["tight"]
-        if ast["ordered"]:
-            style = self.stylesheet["OrderedList"]
-        else:
-            style = self.stylesheet["UnorderedList"]
-        flowable = ListFlowable(self.list_stack.pop(), style=style)
-        if self.list_stack:
-            self.list_stack[-1].append(flowable)
-        else:
-            self.flowables.append(flowable)
-
-    def render_list_item(self, ast):
-        self.list_stack.append([])
-        for child in ast["children"]:
-            self.render(child)
-        item = ListItem(self.list_stack.pop())
-        self.list_stack[-1].append(item)
-
-    def render_indexed(self, ast):
-        if self.index_terms is None:
-            self.append(ast["term"])
-        else:
-            self.append(
-                f'<a href="#{self.get_index_id(ast["canonical"])}" underline="1" color="black">{ast["term"]}</a>'
-            )
-
-    def render_footnote_ref(self, ast):
-        self.append(
-            f'<sup><strong><a name="{ast["identifier"]}-ref"/><a href="#{ast["identifier"]}" underline="1" color="black">{ast["number"]}</a></strong></sup>'
-        )
-
-    def render_reference(self, ast):
-        if reference := self.referenced.get(ast["name"]):
-            self.append(
-                f'<em><a href="#{self.get_reference_id(ast["name"])}" underline="1" color="black">{ast["name"]}</a></em>'
-            )
-            if self.reference_title:
-                self.append(f': <em>{self.referenced[ast["name"]]["title"]}</em>')
-        else:
-            self.append(ast["name"])
-
-    def get_reference_id(self, name):
+    def get_reference_id(self, key):
         "Id for the reference."
-        return f"__reference__{utils.safe(name)}"
+        return f"__reference__{utils.safe(key)}"
 
-    def get_index_id(self, name):
-        "Id for the indexed term."
-        return f"__index__{utils.safe(name)}"
+    def get_reference_href(self, token):
+        "Href to the reference."
+        return f"#{self.get_reference_id(token.meta['key'])}"
+
+    def get_index_id(self, canonical):
+        "Id for the index entry."
+        return f"__index__{utils.safe(canonical)}"
+
+    def get_index_href(self, canonical):
+        "Href to the index entry."
+        return f"#{self.get_index_id(canonical)}"
+
+    def get_indexed_href(self, canonical, text):
+        "Href to the indexed term in the text."
+        return f"#{self.get_indexed_id(canonical)}"
 
 
 class TocDocTemplate(SimpleDocTemplate):

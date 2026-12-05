@@ -11,7 +11,7 @@ Usage: mdcompile.py [OPTIONS] [INPUTPATH] [OUTPUTPATH]
 
 Positional arguments:
   [INPUTPATH]   Directory or Markdown file to compile. If directory, assumes
-                the existence of the file 'text.md' in it.
+                the existence of the file `text.md` in it.
   [OUTPUTPATH]  Output file path (optional). Computed from INPUTPATH if not
                 given. The file extension, if given, determines the output
                 format.
@@ -26,14 +26,14 @@ Options:
     -P, --pdf                     PDF format.
     -E, --epub3                   EPUB3 format.
     -H, --html                    HTML format.
-    -R, --readme                  Write out a 'README.md' file with a table of
+    -R, --readme                  Write out a `README.md` file with a table of
                                   contents.
 ```
 
 ## Description of inputs
 
 The input path may be an existing directory a Markdown file. A
-Markdown file must have the file extension '.md'.
+Markdown file must have the file extension `.md`.
 
 If the input path is a file, it will be the only Markdown file to be
 compiled. The extension of the output path determines the output
@@ -45,7 +45,7 @@ If the input path is a directory, all Markdown files and
 subdirectories within it will be compiled. The directory structure
 must be as follows:
 
-- The top directory and all its subdirectories must contain a 'text.md' file.
+- The top directory and all its subdirectories must contain a `text.md` file.
   It contains frontmatter entries (see below) and a text preamble.
   These are optional; the file may be empty.
 
@@ -55,60 +55,60 @@ must be as follows:
 - The first-level subdirectory's Markdown files and its subdirectories
   are compiled into sections of the chapter, recursively.
 
-- If there is no 'include' section in the 'text.md' file of a
+- If there is no `include` section in the `text.md` file of a
   directory, the Markdown files and/or subdirectories in the directory
   will be added to the document in lexicographic order by file name.
 
 The Markdown files may contain frontmatter in YAML dictionary
 format. The following entries are effective in all Markdown files:
 
-- *title*: The title of the document (if the top 'text.md' file) or
+- `title`: The title of the document (if the top `text.md` file) or
   title of the chapter or section. Default: the name of the file or
   directory, changing any underscore '_' characters to blanks.
 
-- *subtitle*: The subtitle of the document, chapter or section. Default: none.
+- `subtitle`: The subtitle of the document, chapter or section. Default: none.
 
 The following frontmatter entries are effective only when provided in the
-Markdown file 'text.md' in a directory:
+Markdown file `text.md` in a directory:
 
-- *include*: List of all names of files and subdirectorites that are
+- `include`: List of all names of files and subdirectorites that are
   to be included as subsections. The order is significant.
 
-- *exclude*: A list of the names of files in the same directory that are to
+- `exclude`: A list of the names of files in the same directory that are to
   be ignored.
 
 The following frontmatter entries are effective only when provided in the top
-Markdown file 'text.md' for a document:
+Markdown file `text.md` for a document:
 
-- *authors*: A list of strings giving the authors of the document or
+- `authors`: A list of strings giving the authors of the document or
    document. No default.
 
-- *language*: Default: 'sv'.
+- `language`: Default: `sv`.
 
-- *identifier*: A unique identifier for the document.
+- `identifier`: A unique identifier for the document.
 
-- *footnotes-location*: One of 'document', 'chapter' or 'text'
+- `footnotes-location`: One of `document`, `chapter` or `text`
   (default): specifying where footnote definitions will be written.
 
-- *reference-title*: Boolean 'true' or 'false' (default): Whether to
+- `reference-title`: Boolean `true` or `false` (default): Whether to
   write the title of a reference when given in the text.
 
-- *reference-usage*: Boolean 'true' or 'false' (default): Whether to
+- `reference-usage`: Boolean `true` or `false` (default): Whether to
   write the references section where a reference was used in the text.
 
-- *paragraph-number*: Boolean 'true' or 'false' (default): Whether to
+- `paragraph-number`: Boolean `true` or `false` (default): Whether to
   write the number of each paragraph in the text.
 
-- *refdir*: The path to the refdir-style references library directory.
+- `refdir`: The path to the refdir-style references library directory.
   Default: environment variable REFDIR_DIR
 
-- *description*: Description. Default: none.
+- `description`: Description. Default: none.
 
-- *subject*: Subject description, keywords. Default: none.
+- `subject`: Subject description, keywords. Default: none.
 
-- *publisher*: Publisher. Default: none.
+- `publisher`: Publisher. Default: none.
 
-- *rights*: Copyright notice or similar. Default: none.
+- `rights`: Copyright notice or similar. Default: none.
 
 
 ## Software
@@ -122,4 +122,5 @@ Written in Python https://www.python.org/ using:
 - python-docx https://python-docx.readthedocs.io/
 - ReportLab https://www.reportlab.com/
 - Click https://click.palletsprojects.com/
-
+- epublication https://github.com/pekrau/epublication
+- minixml https://github.com/pekrau/minixml

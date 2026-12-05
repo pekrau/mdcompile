@@ -15,7 +15,7 @@ from compiler import Compiler
 import utils
 
 
-# XXX Are these available universally?
+# Hopefully these are available universally?
 SANS_FONT = "Arial"
 SERIF_FONT = "Times New Roman"
 MONOSPACE_FONT = "Courier New"
@@ -122,9 +122,6 @@ class DocxCompiler(Compiler):
         run._r.append(instrText)
         run._r.append(fldChar2)
 
-        # Initial values.
-        self.within_footnote = None
-
     def write_title_page(self):
         "Write the title page. If no subtexts, this is all content except references."
         paragraph = self.doc.add_paragraph(style="Title 0")
@@ -148,7 +145,8 @@ class DocxCompiler(Compiler):
         paragraph.paragraph_format.space_after = docx.shared.Pt(30)
         self.write_text_tokens(self.text)
         self.current_paragraph.paragraph_format.space_after = docx.shared.Pt(30)
-        self.write_footnotes_text(self.text)
+        if self.footnotes_location != constants.FOOTNOTES_BOOK and self.text.footnotes:
+            self.write_footnotes_text(self.text)
 
     def write_heading(self, heading, level):
         "Write heading at the specified level."
@@ -510,11 +508,12 @@ class DocxCompiler(Compiler):
         key = token.meta["key"]
         run = self.current_paragraph.add_run(key)
         if reference := self.referenced.get(key):
-            run.font.italic = True
             if self.reference_title:
                 self.current_paragraph.add_run(": ")
                 run = self.current_paragraph.add_run(reference["title"])
                 run.font.italic = True
+        else:                   # # Just output the key as-is.
+            pass
 
     def render_index(self, token):
         run = self.current_paragraph.add_run(token.content)

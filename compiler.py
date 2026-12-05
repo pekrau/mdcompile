@@ -13,7 +13,7 @@ import utils
 class Compiler:
     "Abstract compiler class; to be inherited and elaborated."
 
-    def __init__(self, text):
+    def __init__(self, text: text.Text):
         self.text = text
 
         # Get output parameters from text frontmatter.
@@ -54,10 +54,11 @@ class Compiler:
         for text in self.text:
             footnotes = {}  # Key: label; value: definition dict.
             footnote_tokens = None
-            footnote_block_pos = None
+            footnote_block_open_pos = None
 
             for pos, token in enumerate(text.tokens):
 
+                # Collect all tokens defining the current footnote definition.
                 if footnote_tokens is not None:
                     footnote_tokens.append(token)
 
@@ -86,27 +87,32 @@ class Compiler:
                             del token.meta["canonical"]
 
                     case "footnote_ref":
-                        if not token.meta["subId"]:  # Ignore all but first use of ref.
+                        if footnote_tokens is not None:
+                            raise ValueError("cannot refer to a footnote within a footnote")
+                        if token.meta["subId"] == 0:  # Ignore all but first use of ref.
                             label = token.meta["label"]
                             footnotes[label] = dict(label=label, ref=token, tokens=[])
 
                     case "footnote_open":
+                        assert footnote_tokens is None
+                        # Set the list to contain all tokens defining this footnote.
+                        # Implicitly excludes the 'footnote_open' token, which is first.
                         footnote_tokens = footnotes[token.meta["label"]]["tokens"]
 
                     case "footnote_close":
-                        # Exclude the `footnote_close` token.
+                        # Exclude the `footnote_close` token, which is last.
                         footnote_tokens.pop()
                         footnote_tokens = None
 
                     case "footnote_block_open":
-                        footnote_block_pos = pos
+                        footnote_block_open_pos = pos
 
                     case _:
                         pass
 
-            if footnote_block_pos is not None:
-                # Remove footnote block from text tokens.
-                text.tokens = text.tokens[:footnote_block_pos]
+            if footnote_block_open_pos is not None:
+                # Remove footnote block tokens from text tokens.
+                text.tokens = text.tokens[:footnote_block_open_pos]
 
             # Collect footnotes into the appropriate text(s), and set numbers.
             match self.footnotes_location:
@@ -143,7 +149,7 @@ class Compiler:
                             footnote["ref"].meta["number"] = number
                             footnote["ref"].meta["textid"] = chapter.identifier
                             footnote["tokens"][0].meta["number"] = number
-                            footnote["tokens"][0].meta["textid"] = text.identifier
+                            footnote["tokens"][0].meta["textid"] = chapter.identifier
                         chapter.footnotes.update(footnotes)
 
                 case constants.FOOTNOTES_BOOK:

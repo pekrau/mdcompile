@@ -43,7 +43,6 @@ class HtmlCompiler(HtmlMixin, Compiler):
         main = self.document.create("body").create("main")
         main["class"] = "container"
         self.stack = [main]
-        self.within_footnote = None
 
     def write_toc(self):
         "Write the table of contents (TOC)."
@@ -160,26 +159,26 @@ class HtmlCompiler(HtmlMixin, Compiler):
         with open(str(self.output_filepath), "w") as outfile:
             minixml.write(outfile, self.document, indent=0, decl="<!DOCTYPE html>")
 
-    def get_footnote_href(self, token):
-        "Href to the footnote definition for HTML format."
-        return f"#{self.get_footnote_id(token)}"
-
     def get_footnote_id(self, token):
-        "Id for the footnote definition for HTML format."
+        "Id for the footnote definition."
         return f"__footnote__{token.meta['textid']}_{token.meta['number']}"
 
+    def get_footnote_href(self, token):
+        "Href to the footnote definition."
+        return f"#{self.get_footnote_id(token)}"
+
     def get_ref_href(self, key, text):
-        "Href to the reference in the text for HTML format."
+        "Href to the reference in the text."
         return f"#{self.get_ref_id(key)}"
 
     def get_reference_href(self, token):
-        "Href to the reference for HTML format."
+        "Href to the reference."
         return f"#{self.get_reference_id(token.meta['key'])}"
 
     def get_index_href(self, canonical):
-        "Href to the index entry for HTML format."
+        "Href to the index entry."
         return f"#{self.get_index_id(canonical)}"
 
     def get_indexed_href(self, canonical, text):
-        "Href to the indexed term for the text in HTML format."
+        "Href to the indexed term in the text."
         return f"#{self.get_indexed_id(canonical)}"
