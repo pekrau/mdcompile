@@ -8,10 +8,17 @@ import docx.oxml
 import docx.shared
 import docx.styles.style
 from docx.enum.style import WD_STYLE_TYPE
+from docx.enum.text import WD_COLOR_INDEX
 
 import constants
 from compiler import Compiler
 import utils
+
+
+# XXX Are these available universally?
+SANS_FONT = "Arial"
+SERIF_FONT = "Times New Roman"
+MONOSPACE_FONT = "Courier New"
 
 
 class DocxCompiler(Compiler):
@@ -22,6 +29,9 @@ class DocxCompiler(Compiler):
         self.output_filepath = output_filepath.with_suffix(".docx")
 
         self.doc = docx.Document()
+
+        # # List available styles
+        # ic(list(self.doc.styles))
 
         # Set the default document-wide language.
         # From https://stackoverflow.com/questions/36967416/how-can-i-set-the-language-in-text-with-python-docx
@@ -44,7 +54,7 @@ class DocxCompiler(Compiler):
         # Create or modify styles to be used in the DOCX document.
         style = self.doc.styles.add_style("Title 0", WD_STYLE_TYPE.PARAGRAPH)
         style.base_style = self.doc.styles["Title"]
-        style.font.name = "Arial"
+        style.font.name = SANS_FONT
         style.font.size = docx.shared.Pt(28)
         style.font.color.rgb = docx.shared.RGBColor(0, 0, 0)
 
@@ -52,7 +62,7 @@ class DocxCompiler(Compiler):
         for level, font_size in enumerate([22, 19, 16, 14, 13, 12], start=1):
             style = self.doc.styles.add_style(f"Title {level}", WD_STYLE_TYPE.PARAGRAPH)
             style.base_style = self.doc.styles[f"Heading {level}"]
-            style.font.name = "Arial"
+            style.font.name = SANS_FONT
             style.font.size = docx.shared.Pt(font_size)
             style.font.bold = True
             style.font.italic = False
@@ -66,7 +76,7 @@ class DocxCompiler(Compiler):
             style.font.color.rgb = docx.shared.RGBColor(0, 0, 0)
 
         style = self.doc.styles["Normal"]
-        style.font.name = "Arial"
+        style.font.name = SANS_FONT
         style.font.size = docx.shared.Pt(12)
         style.paragraph_format.line_spacing = docx.shared.Pt(17)
 
@@ -76,16 +86,16 @@ class DocxCompiler(Compiler):
         style.paragraph_format.space_after = docx.shared.Pt(0)
 
         style = self.doc.styles["Quote"]
-        style.font.name = "Times-Roman"
-        style.paragraph_format.left_indent = docx.shared.Pt(16)
-        style.paragraph_format.right_indent = docx.shared.Pt(16)
-        style.font.size = docx.shared.Pt(13)
+        style.font.name = SERIF_FONT
+        style.paragraph_format.left_indent = docx.shared.Pt(20)
+        style.paragraph_format.right_indent = docx.shared.Pt(20)
+        style.font.size = docx.shared.Pt(14)
 
         style = self.doc.styles.add_style("Code", WD_STYLE_TYPE.PARAGRAPH)
-        style.font.name = "Courier"
-        style.font.size = docx.shared.Pt(11)
-        style.paragraph_format.line_spacing = docx.shared.Pt(12)
-        style.paragraph_format.left_indent = docx.shared.Pt(11)
+        style.font.name = MONOSPACE_FONT
+        style.font.size = docx.shared.Pt(14)
+        style.paragraph_format.line_spacing = docx.shared.Pt(14)
+        style.paragraph_format.left_indent = docx.shared.Pt(20)
 
         # Dublin core metadata.
         self.doc.core_properties.title = self.text.title
@@ -136,7 +146,7 @@ class DocxCompiler(Compiler):
             f'{self.tx("Last modification")}: {utils.timeformat(self.text.modified)}'
         ).font.italic = True
         paragraph.paragraph_format.space_after = docx.shared.Pt(30)
-        self.render(self.text.ast, level=3)
+        self.write_text_tokens(self.text)
         self.current_paragraph.paragraph_format.space_after = docx.shared.Pt(30)
         self.write_footnotes_text(self.text)
 
@@ -186,7 +196,28 @@ class DocxCompiler(Compiler):
 
     def write_text_initialize(self, text):
         "Set up for the next text."
+        super().write_text_initialize(text)
         self.doc.add_page_break()
+
+    def write_text_tokens(self, text):
+        "Process the tokens of the text."
+        self.current_footnote = None
+        self.list_stack = []
+        self.style_stack = ["Normal"]
+        self.bold = False
+        self.italic = False
+        self.subscript = False
+        self.superscript = False
+        self.link_text = None
+        for token in text.tokens:
+            if self.link_text is None:  # The standard state; just process the token.
+                self.render(token, level=text.level + 2)
+            elif token.type == "link_close":  # Process this as usual to finalize link.
+                self.render(token)
+            elif token.content:  # Within link definition.
+                self.link_text.append(token.content)
+            else:  # Ignore all other tokens while in link definition.
+                pass
 
     def write_footnotes_chapter(self, text):
         "Write out footnotes for the chapter, if that mode and any footnotes."
@@ -306,6 +337,7 @@ class DocxCompiler(Compiler):
         for canonical, texts in items:
             paragraph = self.doc.add_paragraph(canonical, style="Body Text")
             paragraph.paragraph_format.keep_with_next = True
+            texts = sorted(texts, key=lambda t: t.ordinal)
             for text in texts:
                 paragraph = self.doc.add_paragraph(
                     text.ordinal_title, style="Body Text"
@@ -319,33 +351,27 @@ class DocxCompiler(Compiler):
         "Write the DOCX contents to file."
         self.doc.save(str(self.output_filepath))
 
-    def render_document(self, ast):
-        self.list_stack = []
-        self.style_stack = ["Normal"]
-        self.bold = False
-        self.italic = False
-        self.subscript = False
-        self.superscript = False
-        for child in ast["children"]:
-            self.render(child)
+    def render_heading_open(self, token):
+        level = min(self.level + int(token.tag[1]), constants.MAX_LEVEL)
+        self.current_paragraph = self.doc.add_paragraph(style=f"Title {level}")
 
-    def render_heading(self, ast):
-        # XXX Limited implementation; this just handles one child of raw text.
-        level = min(self.level + ast["level"], constants.MAX_LEVEL)
-        paragraph = self.doc.add_paragraph(style=f"Title {level}")
-        paragraph.add_run(ast["children"][0]["children"])
+    def render_heading_close(self, token):
+        pass
 
-    def render_paragraph(self, ast):
+    def render_paragraph_open(self, token):
         self.current_paragraph = self.doc.add_paragraph()
-        if fn := self.within_footnote:
+
+        # When part of a footnote.
+        if fn := self.current_footnote:
             self.current_paragraph.paragraph_format.left_indent = docx.shared.Pt(15)
             self.current_paragraph.paragraph_format.first_line_indent = docx.shared.Pt(
                 -15
             )
             if not fn.get("started"):
-                run = self.current_paragraph.add_run(f"{fn['number']}. ")
+                run = self.current_paragraph.add_run(f"{fn['ref'].meta['number']}. ")
                 run.font.bold = True
                 fn["started"] = True
+
         # Handle list special case.
         if self.list_stack:
             data = self.list_stack[-1]
@@ -374,16 +400,14 @@ class DocxCompiler(Compiler):
         # Prepend paragraph number.
         if self.paragraph_number is not None:
             self.paragraph_number += 1
-            run = self.current_paragraph.add_run(f"({self.paragraph_number}) ")
-            run.style = self.doc.styles["Intense Quote Char"]
+            run = self.current_paragraph.add_run(f"{self.paragraph_number} ")
+            run.font.highlight_color = WD_COLOR_INDEX.YELLOW
 
-        for child in ast["children"]:
-            self.render(child)
+    def render_paragraph_close(self, token):
+        pass
 
-    def render_raw_text(self, ast):
-        line = ast["children"]
-        line = line.rstrip("\n")
-        run = self.current_paragraph.add_run(line)
+    def render_text(self, token):
+        run = self.current_paragraph.add_run(token.content)
         if self.bold:
             run.font.bold = True
         if self.italic:
@@ -393,112 +417,116 @@ class DocxCompiler(Compiler):
         if self.superscript:
             run.font.superscript = True
 
-    def render_quote(self, ast):
-        self.style_stack.append("Quote")
-        for child in ast["children"]:
-            self.render(child)
-        self.style_stack.pop()
+    def render_softbreak(self, token):
+        self.current_paragraph.add_run(" ")
 
-    def render_code_span(self, ast):
-        run = self.current_paragraph.add_run(ast["children"])
-        run.style = self.doc.styles["Macro Text Char"]
+    def render_hardbreak(self, token):
+        self.current_paragraph.add_run("\n")
 
-    def render_code_block(self, ast):
-        self.current_paragraph = self.doc.add_paragraph(style="Code")
-        self.style_stack.append("Code")
-        for child in ast["children"]:
-            self.render(child)
-        self.style_stack.pop()
+    def render_code_inline(self, token):
+        run = self.current_paragraph.add_run(token.content)
+        run.font.name = MONOSPACE_FONT
+        run.font.size = docx.shared.Pt(14)
+        # run.style = self.doc.styles["Macro Text Char"]
 
-    def render_emphasis(self, ast):
+    def render_em_open(self, token):
         self.italic = True
-        for child in ast["children"]:
-            self.render(child)
+
+    def render_em_close(self, token):
         self.italic = False
 
-    def render_strong_emphasis(self, ast):
+    def render_strong_open(self, token):
         self.bold = True
-        for child in ast["children"]:
-            self.render(child)
+
+    def render_strong_close(self, token):
         self.bold = False
 
-    def render_subscript(self, ast):
+    def render_sub_open(self, token):
         self.subscript = True
-        for child in ast["children"]:
-            self.render(child)
+
+    def render_sub_close(self, token):
         self.subscript = False
 
-    def render_superscript(self, ast):
+    def render_sup_open(self, token):
         self.superscript = True
-        for child in ast["children"]:
-            self.render(child)
+
+    def render_sup_close(self, token):
         self.superscript = False
 
-    def render_emdash(self, ast):
-        self.current_paragraph.add_run(constants.EM_DASH)
-
-    def render_line_break(self, ast):
-        if ast["soft"]:
-            self.current_paragraph.add_run(" ")
-        else:
-            self.current_paragraph.add_run("\n")
-
-    def render_thematic_break(self, ast):
+    def render_hr(self, token):
         paragraph = self.doc.add_paragraph(constants.EM_DASH * 20)
         paragraph.alignment = docx.enum.text.WD_ALIGN_PARAGRAPH.CENTER
 
-    def render_link(self, ast):
-        # This handles only raw text within a link; can't handle other children.
-        raw_text = []
-        for child in ast["children"]:
-            if child["element"] == "raw_text":
-                raw_text.append(child["children"])
-        self.add_hyperlink(self.current_paragraph, ast["dest"], "".join(raw_text))
+    def render_link_open(self, token):
+        self.link_href = token.attrs["href"]
+        self.link_text = []
 
-    def render_list(self, ast):
-        self.list_stack.append(
-            dict(
-                ordered=ast["ordered"],
-                # Currently not used: ast["bullet"], ast["start"], ast["tight"]
-                levels=len(self.list_stack) + 1,
-            )
+    def render_link_close(self, token):
+        self.add_hyperlink(
+            self.current_paragraph, self.link_href, "".join(self.link_text)
         )
-        for child in ast["children"]:
-            self.render(child)
+        self.link_text = None
+
+    def render_bullet_list_open(self, token):
+        self.list_stack.append(dict(ordered=False, levels=len(self.list_stack) + 1))
+
+    def render_bullet_list_close(self, token):
         self.list_stack.pop()
 
-    def render_list_item(self, ast):
-        data = self.list_stack[-1]
-        data["first_paragraph"] = True
-        for child in ast["children"]:
-            self.render(child)
+    def render_ordered_list_open(self, token):
+        self.list_stack.append(dict(ordered=True, levels=len(self.list_stack) + 1))
 
-    def render_indexed(self, ast):
-        run = self.current_paragraph.add_run(ast["term"])
-        run.font.underline = True
-        if self.bold:
-            run.font.bold = True
-        if self.italic:
-            run.font.italic = True
+    def render_ordered_list_close(self, token):
+        self.list_stack.pop()
 
-    def render_footnote_ref(self, ast):
-        run = self.current_paragraph.add_run(str(ast["number"]))
+    def render_list_item_open(self, token):
+        self.list_stack[-1]["first_paragraph"] = True
+
+    def render_list_item_close(self, token):
+        pass
+
+    def render_blockquote_open(self, token):
+        self.style_stack.append("Quote")
+
+    def render_blockquote_close(self, token):
+        self.style_stack.pop()
+
+    def render_code_block(self, token):
+        self.doc.add_paragraph(style="Code").add_run(token.content)
+
+    def render_fence(self, token):
+        self.doc.add_paragraph(style="Code").add_run(token.content)
+
+    def render_footnote_ref(self, token):
+        run = self.current_paragraph.add_run(str(token.meta["number"]))
         run.font.superscript = True
         run.font.bold = True
         run.font.underline = True
 
-    def render_reference(self, ast):
-        run = self.current_paragraph.add_run(ast["name"])
-        if reference := self.referenced.get(ast["name"]):
+    def render_footnote_anchor(self, token):
+        pass
+
+    def render_reference(self, token):
+        key = token.meta["key"]
+        run = self.current_paragraph.add_run(key)
+        if reference := self.referenced.get(key):
             run.font.italic = True
             if self.reference_title:
                 self.current_paragraph.add_run(": ")
                 run = self.current_paragraph.add_run(reference["title"])
                 run.font.italic = True
 
-    # https://github.com/python-openxml/python-docx/issues/610
+    def render_index(self, token):
+        run = self.current_paragraph.add_run(token.content)
+        run.font.underline = True
+        if self.bold:
+            run.font.bold = True
+        if self.italic:
+            run.font.italic = True
+
     def add_hyperlink(self, paragraph, url, text):
         "Link to a web page."
+        # https://github.com/python-openxml/python-docx/issues/610
         run = paragraph.add_run(text)
         # Gets access to the document.xml.rels file and gets a new relation id value
         part = paragraph.part

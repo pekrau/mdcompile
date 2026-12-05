@@ -41,13 +41,12 @@ def replace_inline(tokens):
 
 
 if __name__ == "__main__":
-    TEXT = """- List item 1
-- List item 2
+    from icecream import ic
 
-1. Second list 1
+    TEXT = """# First level header
 
-2. Second list 2
+ ## Second level header
 """
     print()
     for token in get_tokens(TEXT, flatten=True):
-        print(token.type, token.hidden, token.content, token.meta)
+        ic(token)

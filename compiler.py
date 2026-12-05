@@ -1,4 +1,6 @@
-"Abstract compiler class."
+"""Abstract compiler class. Some methods `write_*` and all methods
+`render_*` need to be implemented in an inheriting class.
+"""
 
 import os
 import pathlib
@@ -51,13 +53,13 @@ class Compiler:
 
         for text in self.text:
             footnotes = {}  # Key: label; value: definition dict.
-            current_footnote = None
+            footnote_tokens = None
             footnote_block_pos = None
 
             for pos, token in enumerate(text.tokens):
 
-                if current_footnote is not None:
-                    current_footnote.append(token)
+                if footnote_tokens is not None:
+                    footnote_tokens.append(token)
 
                 match token.type:
 
@@ -89,12 +91,12 @@ class Compiler:
                             footnotes[label] = dict(label=label, ref=token, tokens=[])
 
                     case "footnote_open":
-                        current_footnote = footnotes[token.meta["label"]]["tokens"]
+                        footnote_tokens = footnotes[token.meta["label"]]["tokens"]
 
                     case "footnote_close":
                         # Exclude the `footnote_close` token.
-                        current_footnote.pop()
-                        current_footnote = None
+                        footnote_tokens.pop()
+                        footnote_tokens = None
 
                     case "footnote_block_open":
                         footnote_block_pos = pos
@@ -219,8 +221,7 @@ class Compiler:
         self.write_heading(text.ordinal_title, text.level)
         if text.subtitle:
             self.write_heading(text.subtitle, text.level + 1)
-        for token in text.tokens:
-            self.render(token, level=text.level + 2)
+        self.write_text_tokens(text)
         self.write_footnotes_text(text)
         self.write_text_finalize(text)
         for subtext in text.subtexts:
@@ -228,7 +229,12 @@ class Compiler:
 
     def write_text_initialize(self, text):
         "Set up for the next text. To be redefined."
-        pass
+
+    def write_text_tokens(self, text):
+        "Process the tokens of the text."
+        self.current_footnote = None
+        for token in text.tokens:
+            self.render(token, level=text.level + 2)
 
     def write_text_finalize(self, text):
         "Wrap up for this text. To be redefined."
@@ -256,20 +262,22 @@ class Compiler:
     def write_footnotes(self, text):
         "Write the footnotes collected in the given text."
         for footnote in text.footnotes.values():
+            self.current_footnote = footnote
             for token in footnote["tokens"]:
                 self.render(token)
+            self.current_footnote = None
 
     def write_references(self):
         "Write the references section, if any references."
-        raise NotImplementedError
+        raise NotImplemented
 
     def write_index(self):
         "Write the index section. Only for book."
-        raise NotImplementedError
+        raise NotImplemented
 
     def write_finalize(self):
         "Finalize the document and write to file. Return the filepath actually used."
-        raise NotImplementedError
+        raise NotImplemented
 
     def render(self, token, level=None):
         """Render the Markdown parsed token.
@@ -282,6 +290,105 @@ class Compiler:
         except AttributeError:
             raise KeyError(f"render could not handle token `{token.type}`")
         method(token)
+
+    def render_heading_open(self, token):
+        raise NotImplemented
+
+    def render_heading_close(self, token):
+        raise NotImplemented
+
+    def render_paragraph_open(self, token):
+        raise NotImplemented
+
+    def render_paragraph_close(self, token):
+        raise NotImplemented
+
+    def render_text(self, token):
+        raise NotImplemented
+
+    def render_softbreak(self, token):
+        raise NotImplemented
+
+    def render_hardbreak(self, token):
+        raise NotImplemented
+
+    def render_code_inline(self, token):
+        raise NotImplemented
+
+    def render_em_open(self, token):
+        raise NotImplemented
+
+    def render_em_close(self, token):
+        raise NotImplemented
+
+    def render_strong_open(self, token):
+        raise NotImplemented
+
+    def render_strong_close(self, token):
+        raise NotImplemented
+
+    def render_sub_open(self, token):
+        raise NotImplemented
+
+    def render_sub_close(self, token):
+        raise NotImplemented
+
+    def render_sup_open(self, token):
+        raise NotImplemented
+
+    def render_sup_close(self, token):
+        raise NotImplemented
+
+    def render_hr(self, token):
+        raise NotImplemented
+
+    def render_link_open(self, token):
+        raise NotImplemented
+
+    def render_link_close(self, token):
+        raise NotImplemented
+
+    def render_bullet_list_open(self, token):
+        raise NotImplemented
+
+    def render_bullet_list_close(self, token):
+        raise NotImplemented
+
+    def render_ordered_list_open(self, token):
+        raise NotImplemented
+
+    def render_ordered_list_close(self, token):
+        raise NotImplemented
+
+    def render_list_item_open(self, token):
+        raise NotImplemented
+
+    def render_list_item_close(self, token):
+        raise NotImplemented
+
+    def render_blockquote_open(self, token):
+        raise NotImplemented
+
+    def render_blockquote_close(self, token):
+        raise NotImplemented
+
+    def render_code_block(self, token):
+        raise NotImplemented
+
+    def render_fence(self, token):
+        raise NotImplemented
+
+    def render_footnote_ref(self, token):
+        raise NotImplemented
+
+    def render_footnote_anchor(self, token):
+        raise NotImplemented
+
+    def render_reference(self, token):
+        raise NotImplemented
+
+    def render_index(self, token):
+        raise NotImplemented
 
 
 class Tx:

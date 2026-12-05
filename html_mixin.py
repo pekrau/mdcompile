@@ -190,10 +190,10 @@ class HtmlMixin:
         items = sorted(self.index_terms.items(), key=lambda i: i[0].casefold())
         with self.element("dl"):
             for canonical, texts in items:
-                texts = sorted(texts, key=lambda t: t.ordinal)
                 with self.element("dt", id=self.get_index_id(canonical)):
                     self.append(canonical)
                 with self.element("dd"):
+                    texts = sorted(texts, key=lambda t: t.ordinal)
                     for text in texts:
                         with self.element("a") as a:
                             a["href"] = self.get_indexed_href(canonical, text)
@@ -203,7 +203,9 @@ class HtmlMixin:
                             self.top.create("br")
 
     def write_spacing(self, spacing):
-        self.top.create("hr", style=f"border-width: 0.2em; margin: {spacing / 2.0}em 4em;")
+        self.top.create(
+            "hr", style=f"border-width: 0.2em; margin: {spacing / 2.0}em 4em;"
+        )
 
     def render_heading_open(self, token):
         level = min(self.level + len(token.markup), constants.MAX_LEVEL)
@@ -213,7 +215,7 @@ class HtmlMixin:
         self.pop()
 
     def render_paragraph_open(self, token):
-        if not token.hidden:    # Tight list: do not output paragraph for it.
+        if not token.hidden:  # Tight list: do not output paragraph for it.
             self.push("p")
         # Footnote number, if first paragraph in footnote definition.
         if number := token.meta.get("number"):
@@ -227,7 +229,7 @@ class HtmlMixin:
                 self.append(" ")
 
     def render_paragraph_close(self, token):
-        if not token.hidden:    # Tight list: paragraph not output for it.
+        if not token.hidden:  # Tight list: paragraph not output for it.
             self.pop()
 
     def render_text(self, token):

@@ -22,11 +22,12 @@ blockquote {
 }
 mark {
   font-family: 'Courier New', monospace;
-  background-color: white;
+  background-color: bisque;
 }
 hr {
     border-style: solid;
-    border-color: #e7eaf0;
+    border-color: gainsboro;
+    margin: 1em 3em;
 }
 pre code {
   display: block;
@@ -153,8 +154,8 @@ a.contrast {
             case constants.FOOTNOTES_TEXT:
                 result = f"#{self.get_footnote_id(token)}"
             case constants.FOOTNOTES_CHAPTER:
-                textid = token.meta['textid']
-                if textid == self.text.identifier: # Title page.
+                textid = token.meta["textid"]
+                if textid == self.text.identifier:  # Title page.
                     result = f"#{self.get_footnote_id(token)}"
                 else:
                     result = f"{textid}-footnotes.xhtml#{self.get_footnote_id(token)}"

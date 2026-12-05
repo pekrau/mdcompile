@@ -1,14 +1,15 @@
 "Command-line interface to compile Markdown file(s)"
 
+# For debugging.
+import icecream
+
+icecream.install()
+
 import pathlib
 import time
 
 import click
 from click_option_group import optgroup, MutuallyExclusiveOptionGroup
-import icecream
-
-# For debugging.
-icecream.install()
 
 import constants
 from docx_compiler import DocxCompiler

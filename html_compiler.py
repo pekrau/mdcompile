@@ -83,7 +83,9 @@ class HtmlCompiler(HtmlMixin, Compiler):
                 a["class"] = "contrast"
                 a.append(text.ordinal_title)
             if text.subtexts:
-                with self.element("ol", style="list-style-type: none; margin-bottom: 0.5em;"):
+                with self.element(
+                    "ol", style="list-style-type: none; margin-bottom: 0.5em;"
+                ):
                     for subtext in text.subtexts:
                         self.write_toc_subtext(subtext)
 
