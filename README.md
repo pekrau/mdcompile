@@ -132,7 +132,7 @@ This code has been lovingly hand-crafted. No AI tools were used in its developme
 
 Written in Python https://www.python.org/ using:
 
-- Marko https://marko-py.readthedocs.io/
+- Markdown-it-py https://markdown-it-py.readthedocs.io/en/latest/index.html
 - PyYAML https://pyyaml.org/
 - python-docx https://python-docx.readthedocs.io/
 - ReportLab https://www.reportlab.com/
