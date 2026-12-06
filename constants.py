@@ -1,12 +1,10 @@
 "Constants."
 
-__version__ = "0.10.2"
+__version__ = "0.10.3"
 
 import re
 
 FRONTMATTER = re.compile(r"^---([\n\r].*?[\n\r])---[\n\r](.*)$", re.DOTALL)
-
-EM_DASH = "\u2014"
 
 TEXT_FILENAME = "text.md"
 OUTPUT_FILENAME = "document"

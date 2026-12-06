@@ -15,6 +15,8 @@ from compiler import Compiler
 import utils
 
 
+EM_DASH = "\u2014"
+
 # Hopefully these are available universally?
 SANS_FONT = "Arial"
 SERIF_FONT = "Times New Roman"
@@ -129,24 +131,32 @@ class DocxCompiler(Compiler):
         if self.text.subtitle:
             paragraph = self.doc.add_paragraph(style="Title 1")
             paragraph.add_run(self.text.subtitle)
+
         # Split authors into runs to allow line break between them.
         paragraph = self.doc.add_paragraph(style="Title 2")
         for author in self.text.authors:
             paragraph.add_run(author)
             if author != self.text.authors[-1]:
                 paragraph.add_run(", ")
+
         paragraph = self.doc.add_paragraph(style="Normal")
         if rights := self.text.frontmatter.get("rights"):
             paragraph.add_run(rights)
+
         paragraph = self.doc.add_paragraph(style="Normal")
         paragraph.add_run(
             f'{self.tx("Last modification")}: {utils.timeformat(self.text.modified)}'
         ).font.italic = True
+
         paragraph.paragraph_format.space_after = docx.shared.Pt(30)
         self.write_text_tokens(self.text)
+
         self.current_paragraph.paragraph_format.space_after = docx.shared.Pt(30)
         if self.footnotes_location != constants.FOOTNOTES_BOOK and self.text.footnotes:
-            self.write_footnotes_text(self.text)
+            self.render_hr(None, space_before=40)
+            paragraph = self.doc.add_paragraph(style="Title 4")
+            paragraph.add_run(self.tx("Footnotes"))
+            self.write_footnotes(self.text)
 
     def write_heading(self, heading, level):
         "Write heading at the specified level."
@@ -246,8 +256,8 @@ class DocxCompiler(Compiler):
             self.doc.add_page_break()
             paragraph = self.doc.add_paragraph(style="Title 1")
         else:  # Essay; references after the text; no page break.
+            self.render_hr(None, space_before=40)
             paragraph = self.doc.add_paragraph(style="Title 4")
-            paragraph.paragraph_format.space_before = docx.shared.Pt(40)
         paragraph.add_run(self.tx("References"))
         for name, reference in sorted(self.referenced.items()):
             paragraph = self.doc.add_paragraph()
@@ -451,9 +461,11 @@ class DocxCompiler(Compiler):
     def render_sup_close(self, token):
         self.superscript = False
 
-    def render_hr(self, token):
-        paragraph = self.doc.add_paragraph(constants.EM_DASH * 20)
+    def render_hr(self, token, space_before=None):
+        paragraph = self.doc.add_paragraph(EM_DASH * 20)
         paragraph.alignment = docx.enum.text.WD_ALIGN_PARAGRAPH.CENTER
+        if space_before:
+            paragraph.paragraph_format.space_before = docx.shared.Pt(space_before)
 
     def render_link_open(self, token):
         self.link_href = token.attrs["href"]

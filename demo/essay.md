@@ -12,7 +12,7 @@ rights: Copyright (C) 2026 Per Kraulis
 >
 > Calvin & Hobbes
 
-Some profound thoughts, referring to to [@Darwin 1859].
+Some profound thoughts, referring to to [@Darwin 1859], and a dummy [@Dummy 2000].
 
 Making a statement about a fact.[^fact]
 

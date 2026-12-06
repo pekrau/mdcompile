@@ -112,8 +112,10 @@ def cli(inputpath, outputpath, docx, pdf, epub3, html, readme):
             click.echo(
                 f"{len(compiler.referenced)} references from '{compiler.reflib}'."
             )
+            if compiler.unresolved_references:
+                click.echo(f"Unresolved references: {', '.join(sorted(compiler.unresolved_references))}")
         else:
-            click.echo("No reflib defined; no references output.")
+            click.echo("No reflib defined; no references resolved.")
 
         if inputpath.is_dir():
             if outputpath is None:

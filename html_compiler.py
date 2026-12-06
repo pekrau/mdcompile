@@ -129,17 +129,17 @@ class HtmlCompiler(HtmlMixin, Compiler):
     def write_references(self):
         "Write the references section."
         assert self.referenced
-        if self.text.subtexts:
-            self.write_spacing(6)
-        else:
-            self.write_spacing(3)
-        with self.element("a", id="__references__"):
-            self.append(" ")  # Avoid problem with non-finished element in HTML.
         title = self.tx("References")
-        if self.text.subtexts:
+        if self.text.subtexts:  # Book; references in a separate section.
+            self.write_spacing(6)
             self.write_heading(title, 2)
-        else:
-            self.write_heading(title, 3)
+            with self.element("a", id="__references__"):
+                self.append(" ")  # Avoid problem with non-finished element in HTML.
+        else:  # Essay; references after the text; no new section.
+            self.write_spacing(3)
+            self.write_heading(title, 4)
+            with self.element("a", id="__references__"):
+                self.append(" ")  # Avoid problem with non-finished element in HTML.
         self.write_references_entries()
 
     def write_index(self):

@@ -27,8 +27,7 @@ mark {
 hr {
     border-style: solid;
     border-color: gainsboro;
-    margin: 1em 3em;
-}
+ }
 pre code {
   display: block;
   padding-left: 2em;
@@ -121,15 +120,14 @@ a.contrast {
     def write_references(self):
         "Write the references section."
         assert self.referenced
-        if not self.text.subtexts:
-            self.write_spacing(3)
         title = self.tx("References")
         if self.text.subtexts:  # Book; references in a separate section.
             self.current_section = epublication.Section(title)
             self.document.add_section(self.current_section)
             self.stack = [self.current_section.body]
         else:  # Essay; references after the text; no new section.
-            with self.element("h3"):
+            self.write_spacing(3)
+            with self.element("h4"):
                 self.append(title)
         self.write_references_entries()
 

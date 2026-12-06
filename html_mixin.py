@@ -48,22 +48,27 @@ class HtmlMixin:
         if self.text.subtitle:
             with self.element("h2"):
                 self.append(self.text.subtitle)
+
         if self.text.authors:
             with self.element("h3"):
                 for author in self.text.authors:
                     self.append(author)
                     if author != self.text.authors[-1]:
                         self.top.create("br")
+
         if rights := self.text.frontmatter.get("rights"):
             with self.element("p"):
                 self.append(rights)
+
         with self.element("p"):
             with self.element("em"):
                 self.append(f"{self.tx('Last modification')}: ")
                 self.append(utils.timeformat(self.text.modified))
+
         self.write_text_tokens(self.text)
+
         if self.footnotes_location != constants.FOOTNOTES_BOOK and self.text.footnotes:
-            self.write_spacing(2)
+            self.write_spacing(4)
             with self.element("h4"):
                 self.append(self.tx("Footnotes"))
             self.write_footnotes(self.text)
@@ -203,7 +208,7 @@ class HtmlMixin:
 
     def write_spacing(self, spacing):
         self.top.create(
-            "hr", style=f"border-width: 0.2em; margin: {spacing / 2.0}em 4em;"
+            "hr", style=f"border-width: 0.15em; margin: {spacing}em 4em 1em;"
         )
 
     def render_heading_open(self, token):

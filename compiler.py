@@ -42,7 +42,7 @@ class Compiler:
 
         # First pass: collect references, index terms and footnotes.
         self.referenced = {}  # Key: reference key, value: reference dict.
-        missing_references = set()
+        self.unresolved_references = set()
         if not (path := self.text.frontmatter.get("reflib")):
             path = os.environ.get("REFLIB_DIR")
         if path:
@@ -69,7 +69,7 @@ class Compiler:
                         try:
                             reference = self.reflib[key]
                         except KeyError:
-                            missing_references.add(key)
+                            self.unresolved_references.add(key)
                         else:
                             try:
                                 self.referenced[key]["texts"].append(text)
@@ -174,9 +174,6 @@ class Compiler:
                             footnote["tokens"][0].meta["number"] = number
                             footnote["tokens"][0].meta["textid"] = text.identifier
                         self.text.footnotes.update(footnotes)
-
-        if self.reflib and missing_references:
-            raise ValueError(f"missing references: {', '.join(sorted(missing))}")
 
     def write(self, output_filepath):
         """Write the contents to a file.

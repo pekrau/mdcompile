@@ -39,7 +39,8 @@ class PdfCompiler(Compiler):
         self.stylesheet["Code"].fontName = "Courier"
         self.stylesheet["Code"].fontSize = 11
         self.stylesheet["Code"].leading = 12
-        self.stylesheet["Code"].leftIndent = 10
+        self.stylesheet["Code"].leftIndent = 20
+        self.stylesheet["Code"].spaceBefore = 15
         self.stylesheet["Code"].spaceAfter = 15
 
         self.stylesheet["OrderedList"].fontName = "Helvetica"
@@ -119,21 +120,27 @@ class PdfCompiler(Compiler):
         self.flowables.append(HRFlowable(width="100%", color="black", spaceAfter=20))
         if self.text.subtitle:
             self.write_heading(self.text.subtitle, 1)
+
         for author in self.text.authors:
             self.write_heading(", ".join(self.text.authors), 2)
+
         if rights := self.text.frontmatter.get("rights"):
             self.flowables.append(Paragraph(rights, style=self.stylesheet["Normal"]))
+
         self.flowables.append(
             Paragraph(
                 f'{self.tx("Last modification")}: {utils.timeformat(self.text.modified)}',
                 style=self.stylesheet["Italic"],
             )
         )
-        # Spacer beneath header items.
         self.flowables.append(Spacer(0, 20))
+
         self.write_text_tokens(self.text)
+
         if self.footnotes_location != constants.FOOTNOTES_BOOK and self.text.footnotes:
-            self.flowables.append(Spacer(0, 20))
+            self.flowables.append(
+                HRFlowable(width="60%", color="lightgrey", spaceBefore=30)
+            )
             self.flowables.append(
                 Paragraph(self.tx("Footnotes"), style=self.stylesheet["Heading4"])
             )
@@ -205,9 +212,9 @@ class PdfCompiler(Compiler):
             self.flowables.append(Paragraph(title, style=self.stylesheet["Heading1"]))
         else:  # Essay; references after the text; no page break, no TOC.
             self.flowables.append(
-                HRFlowable(width="1000%", color="lightgrey", spaceBefore=30)
+                HRFlowable(width="60%", color="lightgrey", spaceBefore=30)
             )
-            self.flowables.append(Paragraph(title, style=self.stylesheet["Heading3"]))
+            self.flowables.append(Paragraph(title, style=self.stylesheet["Heading4"]))
         for name, reference in sorted(self.referenced.items()):
             self.push("Reference")
             self.append(f'<a name="{self.get_reference_id(name)}"/>')

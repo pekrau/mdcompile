@@ -111,6 +111,21 @@ Markdown file `text.md` for a document:
 - `rights`: Copyright notice or similar. Default: none.
 
 
+## Known issues
+
+- DOCX: Numbering of ordered lists is broken. Apparently, the
+  underlying DOCX-generating package does not allow restarting the
+  numbers for a new ordered list. https://github.com/pekrau/mdcompile/issues/72
+
+- DOCX: Code blocks do not have light gray background. The underlying
+  DOCX-generating package does not seem to have a simple way of
+  allowing this.https://github.com/pekrau/mdcompile/issues/76
+
+- PDF: Code blocks do not have light gray background. The underlying
+  PDF-generating package does not seem to honour this particular
+  setting. https://github.com/pekrau/mdcompile/issues/75
+
+
 ## Software
 
 This code has been lovingly hand-crafted. No AI tools were used in its development.
