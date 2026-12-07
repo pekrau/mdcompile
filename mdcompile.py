@@ -1,4 +1,6 @@
-"Command-line script to compile Markdown file(s) into a document (book or essay)."
+"""Compile Markdown file(s) into a book in DOCX, PDF, EPUB3 or HTML format,
+handling chapter and section hierarchy, indexed terms and references.
+"""
 
 # For debugging.
 import icecream

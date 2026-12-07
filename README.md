@@ -1,33 +1,28 @@
 mdcompile
 =========
 
-Compile Markdown file(s) to DOCX, PDF, EPUB3 and HTML. With extensions
-for hierarchy, footnotes, indexed terms and references.
+Compile Markdown file(s) into a book in DOCX, PDF, EPUB3 or HTML format,
+handling chapter and section hierarchy, indexed terms and references.
 
 ```
 Usage: mdcompile.py [OPTIONS] [INPUTPATH] [OUTPUTPATH]
 
-  Command-line script to compile Markdown file(s).
+  Command-line script to compile Markdown file(s) into a document (book or
+  essay).
 
 Positional arguments:
-  [INPUTPATH]   Directory or Markdown file to compile. If directory, assumes
-                the existence of the file `text.md` in it.
+  [INPUTPATH]   Directory or Markdown file to compile. If directory, there
+                must be a file 'main.md' in it.
   [OUTPUTPATH]  Output file path (optional). Computed from INPUTPATH if not
-                given. The file extension, if given, determines the output
-                format.
+                given.
 
 Options:
-  -h, --help                      Show this message and exit.
-
-  Output formats: [mutually_exclusive]
-                                  Formats to compile Markdown into. Overridden
-                                  by an explicit extension in OUTPUTPATH.
-    -D, --docx                    DOCX format (default).
-    -P, --pdf                     PDF format.
-    -E, --epub3                   EPUB3 format.
-    -H, --html                    HTML format.
-    -R, --readme                  Write out a `README.md` file with a table of
-                                  contents.
+  -h, --help  Show this message and exit.
+  -D, --docx  DOCX format.
+  -P, --pdf   PDF format.
+  -E, --epub  EPUB3 format.
+  -H, --html  HTML format.
+  --all       All output formats.
 ```
 
 ## Description of inputs
