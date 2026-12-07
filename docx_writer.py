@@ -1,4 +1,4 @@
-"Compile Markdown file(s) to DOCX."
+"Write DOCX."
 
 import datetime as dt
 import os
@@ -11,9 +11,8 @@ from docx.enum.style import WD_STYLE_TYPE
 from docx.enum.text import WD_COLOR_INDEX
 
 import constants
-from compiler import Compiler
 import utils
-
+from writer import Writer
 
 EM_DASH = "\u2014"
 
@@ -23,8 +22,8 @@ SERIF_FONT = "Times New Roman"
 MONOSPACE_FONT = "Courier New"
 
 
-class DocxCompiler(Compiler):
-    "Compile to DOCX format."
+class DocxWriter(Writer):
+    "Write DOCX."
 
     def write_initialize(self, output_filepath):
         "Set up the the DOCX document."
@@ -172,7 +171,7 @@ class DocxCompiler(Compiler):
         paragraph = self.doc.add_paragraph(style="Title 1")
         paragraph.add_run(self.tx("Contents"))
         previous_chapter_footnotes = False
-        for text in list(self.text)[1:]:  # Skip the root file (title page).
+        for text in list(self.text)[1:]:  # Skip the main text file.
             if text.level == 1 and previous_chapter_footnotes:
                 paragraph = self.doc.add_paragraph(style="Body Text")
                 paragraph.paragraph_format.left_indent = docx.shared.Pt(15)
@@ -199,7 +198,7 @@ class DocxCompiler(Compiler):
             self.doc.add_paragraph(self.tx("Footnotes"), style="Body Text")
         if self.referenced:
             self.doc.add_paragraph(self.tx("References"), style="Body Text")
-        if self.index_terms:
+        if self.indexed:
             self.doc.add_paragraph(self.tx("Index"), style="Body Text")
 
     def write_text_initialize(self, text):
@@ -261,6 +260,7 @@ class DocxCompiler(Compiler):
         paragraph.add_run(self.tx("References"))
         for name, reference in sorted(self.referenced.items()):
             paragraph = self.doc.add_paragraph()
+
             # Authors.
             count = len(reference["authors"])
             for pos, author in enumerate(reference["authors"]):
@@ -271,8 +271,10 @@ class DocxCompiler(Compiler):
                         paragraph.add_run(", ")
                 paragraph.add_run(author)
             paragraph.add_run(". ")
+
             # Original publication year.
             paragraph.add_run(f"{reference['year']}.")
+
             # Title and bibliographic data according to publication type.
             try:
                 method = getattr(self, f"write_reference_{reference['type']}")
@@ -281,10 +283,12 @@ class DocxCompiler(Compiler):
             else:
                 method(paragraph, reference)
             paragraph.add_run(".")
+
             # External link.
             if url := reference.get("url"):
                 paragraph.add_run(" ")
                 self.add_hyperlink(paragraph, url, url)
+
             # Cross-references to other databases.
             for key, (label, template) in constants.EXTERNAL_LINKS.items():
                 try:
@@ -294,6 +298,8 @@ class DocxCompiler(Compiler):
                     self.add_hyperlink(paragraph, url, f"{label}:{value}")
                 except KeyError:
                     pass
+
+            # Texts in which reference is used.
             if self.reference_usage:
                 for text in reference["texts"]:
                     paragraph.add_run("\n   ")
@@ -337,11 +343,12 @@ class DocxCompiler(Compiler):
 
     def write_index(self):
         "Write the index section. Only for book."
-        assert self.index_terms
+        assert self.indexed
         self.doc.add_page_break()
         paragraph = self.doc.add_paragraph(style="Title 1")
         paragraph.add_run(self.tx("Index"))
-        items = sorted(self.index_terms.items(), key=lambda i: i[0].casefold())
+
+        items = sorted(self.indexed.items(), key=lambda i: i[0].casefold())
         for canonical, texts in items:
             paragraph = self.doc.add_paragraph(canonical, style="Body Text")
             paragraph.paragraph_format.keep_with_next = True
@@ -378,7 +385,7 @@ class DocxCompiler(Compiler):
             if not fn.get("started"):
                 run = self.current_paragraph.add_run(f"{fn['ref'].meta['number']}. ")
                 run.font.bold = True
-                fn["started"] = True
+                fn["started"] = True  # This is cleaned up in 'Writer.write_footnotes'.
 
         # Handle list special case.
         if self.list_stack:
@@ -524,7 +531,7 @@ class DocxCompiler(Compiler):
                 self.current_paragraph.add_run(": ")
                 run = self.current_paragraph.add_run(reference["title"])
                 run.font.italic = True
-        else:                   # # Just output the key as-is.
+        else:  # # Just output the key as-is.
             pass
 
     def render_index(self, token):

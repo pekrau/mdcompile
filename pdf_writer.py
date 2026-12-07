@@ -1,4 +1,4 @@
-"Compile Markdown file(s) to PDF."
+"Write PDF."
 
 import datetime as dt
 import io
@@ -12,12 +12,12 @@ from reportlab.platypus.tables import *
 from reportlab.platypus.tableofcontents import TableOfContents
 
 import constants
-from compiler import Compiler
 import utils
+from writer import Writer
 
 
-class PdfCompiler(Compiler):
-    "Compile to PDF format."
+class PdfWriter(Writer):
+    "Write PDF."
 
     def write_initialize(self, output_filepath):
         "Set up the the PDF document."
@@ -218,6 +218,7 @@ class PdfCompiler(Compiler):
         for name, reference in sorted(self.referenced.items()):
             self.push("Reference")
             self.append(f'<a name="{self.get_reference_id(name)}"/>')
+
             # Authors.
             count = len(reference["authors"])
             for pos, author in enumerate(reference["authors"]):
@@ -228,9 +229,11 @@ class PdfCompiler(Compiler):
                         self.append(", ")
                 self.append(author)
             self.append(". ")
+
             # Original publication year.
             self.append(reference["year"])
             self.append(". ")
+
             # Title and bibliographic data according to publication type.
             try:
                 method = getattr(self, f"write_reference_{reference['type']}")
@@ -239,9 +242,11 @@ class PdfCompiler(Compiler):
             else:
                 method(reference)
             self.append(".")
+
             # External link.
             if url := reference.get("url"):
                 self.append(f' <a href="{url}" underline="1" color="blue">{url}</a>')
+
             # Cross-references to other databases.
             for key, (label, template) in constants.EXTERNAL_LINKS.items():
                 try:
@@ -253,6 +258,8 @@ class PdfCompiler(Compiler):
                     )
                 except KeyError:
                     pass
+
+            # Texts in which reference is used.
             if self.reference_usage:
                 for text in reference["texts"]:
                     self.append("<br/>&nbsp;&nbsp;&nbsp;")
@@ -299,13 +306,13 @@ class PdfCompiler(Compiler):
 
     def write_index(self):
         "Write the index section. Only for book."
-        assert self.index_terms
+        assert self.indexed
         self.flowables.append(NotAtTopPageBreak())
         title = self.tx("Index")
         self.flowables.append(TocMarker(0, title, "index"))
         self.flowables.append(Paragraph(title, style=self.stylesheet["Heading1"]))
 
-        items = sorted(self.index_terms.items(), key=lambda i: i[0].casefold())
+        items = sorted(self.indexed.items(), key=lambda i: i[0].casefold())
         for canonical, texts in items:
             self.push("Index")
             self.append(f'<a name="{self.get_index_id(canonical)}"/>{canonical}')
@@ -368,7 +375,9 @@ class PdfCompiler(Compiler):
         # Prepend paragraph number.
         if self.paragraph_number is not None:
             self.paragraph_number += 1
-            self.append(f'<font face="courier" bgcolor="yellow">{self.paragraph_number} </font>')
+            self.append(
+                f'<font face="courier" bgcolor="yellow">{self.paragraph_number} </font>'
+            )
 
     def render_paragraph_close(self, token):
         # Set the style of the paragraph.
@@ -379,7 +388,7 @@ class PdfCompiler(Compiler):
                 self.pop(stylename="Footnote subsequent")
             else:  # Starting footnote definition.
                 self.pop(stylename="Footnote")
-                fn["started"] = True
+                fn["started"] = True  # This is cleaned up in 'Writer.write_footnotes'.
         else:
             self.pop()
 
@@ -439,7 +448,9 @@ class PdfCompiler(Compiler):
         self.list_stack.append([])
 
     def render_bullet_list_close(self, token):
-        flowable = ListFlowable(self.list_stack.pop(), style=self.stylesheet["UnorderedList"])
+        flowable = ListFlowable(
+            self.list_stack.pop(), style=self.stylesheet["UnorderedList"]
+        )
         if self.list_stack:
             self.list_stack[-1].append(flowable)
         else:
@@ -449,7 +460,9 @@ class PdfCompiler(Compiler):
         self.list_stack.append([])
 
     def render_ordered_list_close(self, token):
-        flowable = ListFlowable(self.list_stack.pop(), style=self.stylesheet["OrderedList"])
+        flowable = ListFlowable(
+            self.list_stack.pop(), style=self.stylesheet["OrderedList"]
+        )
         if self.list_stack:
             self.list_stack[-1].append(flowable)
         else:
@@ -470,10 +483,14 @@ class PdfCompiler(Compiler):
         self.pop()
 
     def render_code_block(self, token):
-        self.flowables.append(Preformatted(token.content, style=self.stylesheet["Code"]))
+        self.flowables.append(
+            Preformatted(token.content, style=self.stylesheet["Code"])
+        )
 
     def render_fence(self, token):
-        self.flowables.append(Preformatted(token.content, style=self.stylesheet["Code"]))
+        self.flowables.append(
+            Preformatted(token.content, style=self.stylesheet["Code"])
+        )
 
     def render_footnote_ref(self, token):
         self.append(
@@ -486,7 +503,9 @@ class PdfCompiler(Compiler):
     def render_reference(self, token):
         key = token.meta["key"]
         if reference := self.referenced.get(key):
-            self.append(f'<a href="{self.get_reference_href(token)}" underline="1" color="black">{key}</a>')
+            self.append(
+                f'<a href="{self.get_reference_href(token)}" underline="1" color="black">{key}</a>'
+            )
             if self.reference_title:
                 self.append(f": <em>{reference['title']}</em>")
         else:
@@ -495,7 +514,9 @@ class PdfCompiler(Compiler):
     def render_index(self, token):
         if canonical := token.meta.get("canonical"):
             # There is an index, since it is a book.
-            self.append(f'<a href="{self.get_index_href(canonical)}" underline="1" color="black">{token.content}</a>')
+            self.append(
+                f'<a href="{self.get_index_href(canonical)}" underline="1" color="black">{token.content}</a>'
+            )
         else:
             # No index, since it is an essay.
             self.append(token.content)

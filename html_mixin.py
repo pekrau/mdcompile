@@ -1,4 +1,4 @@
-"Mixin for HTML code generation common to EPUB3 and HTML."
+"Common 'write_*' and 'render_' methods for EPUB3 and HTML."
 
 from contextlib import contextmanager
 
@@ -7,7 +7,7 @@ import utils
 
 
 class HtmlMixin:
-    "Common methods for EPUB3 and HTML."
+    "Common 'write_*' and 'render_' methods for EPUB3 and HTML."
 
     @contextmanager
     def element(self, tag, **attrs):
@@ -88,6 +88,7 @@ class HtmlMixin:
                 with self.element("dl"):
                     with self.element("dt"):
                         self.write_reference_entry(key, reference)
+                    # Texts in which reference is used.
                     with self.element("dd"):
                         for text in reference["texts"]:
                             with self.element("a") as a:
@@ -105,6 +106,7 @@ class HtmlMixin:
         "Write out a single reference entry."
         with self.element("a", id=self.get_reference_id(key)):
             self.append(" ")  # Avoid problem with non-finished element in HTML.
+
         # Authors.
         count = len(reference["authors"])
         for pos, author in enumerate(reference["authors"]):
@@ -115,9 +117,11 @@ class HtmlMixin:
                     self.append(", ")
             self.append(author)
         self.append(". ")
+
         # Original publication year.
         self.append(reference["year"])
         self.append(". ")
+
         # Title and bibliographic data according to publication type.
         try:
             method = getattr(self, f"write_reference_entry_{reference['type']}")
@@ -125,11 +129,13 @@ class HtmlMixin:
             raise ValueError(f"unknown reference type {reference['type']}")
         else:
             method(reference)
+
         # External link.
         if url := reference.get("url"):
             self.append(" ")
             with self.element("a", href=url):
                 self.append(url)
+
         # Cross-references to other databases.
         for key, (label, template) in constants.EXTERNAL_LINKS.items():
             try:
@@ -190,8 +196,8 @@ class HtmlMixin:
     def write_index_entries(self):
         "Write the index section entries. Only for book."
         assert self.text.subtexts
-        assert self.index_terms
-        items = sorted(self.index_terms.items(), key=lambda i: i[0].casefold())
+        assert self.indexed
+        items = sorted(self.indexed.items(), key=lambda i: i[0].casefold())
         with self.element("dl"):
             for canonical, texts in items:
                 with self.element("dt", id=self.get_index_id(canonical)):
@@ -341,7 +347,7 @@ class HtmlMixin:
                 self.append(": ")
                 with self.element("em"):
                     self.append(reference["title"])
-        else:                   # Just output the key as-is.
+        else:  # Just output the key as-is.
             self.append(key)
 
     def render_index(self, token):

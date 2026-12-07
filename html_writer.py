@@ -1,15 +1,15 @@
-"Compile Markdown file(s) to HTML."
+"Write HTML."
 
 import minixml
 
 import constants
-from compiler import Compiler
 from html_mixin import HtmlMixin
 import utils
+from writer import Writer
 
 
-class HtmlCompiler(HtmlMixin, Compiler):
-    "Compile Markdown file(s) to HTML."
+class HtmlWriter(HtmlMixin, Writer):
+    "Write HTML."
 
     STYLESHEET_HREF = "https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css"
 
@@ -67,7 +67,7 @@ class HtmlCompiler(HtmlMixin, Compiler):
                         a["href"] = "#__references__"
                         a["class"] = "contrast"
                         a.append(self.tx("References"))
-            if self.index_terms:
+            if self.indexed:
                 with self.element("li"):
                     with self.element("a") as a:
                         a["href"] = "#__index__"
@@ -144,7 +144,7 @@ class HtmlCompiler(HtmlMixin, Compiler):
 
     def write_index(self):
         "Write the index section. Only for book."
-        assert self.index_terms
+        assert self.indexed
         self.write_spacing(6)
         with self.element("a", id="__index__"):
             self.append(" ")  # Avoid problem with non-finished element in HTML.

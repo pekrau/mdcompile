@@ -45,7 +45,7 @@ If the input path is a directory, all Markdown files and
 subdirectories within it will be compiled. The directory structure
 must be as follows:
 
-- The top directory and all its subdirectories must contain a `text.md` file.
+- The top directory and all its subdirectories must contain a `main.md` file.
   It contains frontmatter entries (see below) and a text preamble.
   These are optional; the file may be empty.
 
@@ -55,21 +55,21 @@ must be as follows:
 - The first-level subdirectory's Markdown files and its subdirectories
   are compiled into sections of the chapter, recursively.
 
-- If there is no `include` section in the `text.md` file of a
+- If there is no `include` section in the `main.md` file of a
   directory, the Markdown files and/or subdirectories in the directory
   will be added to the document in lexicographic order by file name.
 
 The Markdown files may contain frontmatter in YAML dictionary
 format. The following entries are effective in all Markdown files:
 
-- `title`: The title of the document (if the top `text.md` file) or
+- `title`: The title of the document (if the top `main.md` file) or
   title of the chapter or section. Default: the name of the file or
   directory, changing any underscore '_' characters to blanks.
 
 - `subtitle`: The subtitle of the document, chapter or section. Default: none.
 
 The following frontmatter entries are effective only when provided in the
-Markdown file `text.md` in a directory:
+Markdown file `main.md` in a directory:
 
 - `include`: List of all names of files and subdirectorites that are
   to be included as subsections. The order is significant.
@@ -78,7 +78,7 @@ Markdown file `text.md` in a directory:
   be ignored.
 
 The following frontmatter entries are effective only when provided in the top
-Markdown file `text.md` for a document:
+Markdown file `main.md` for a document:
 
 - `authors`: A list of strings giving the authors of the document or
    document. No default.
@@ -120,6 +120,9 @@ Markdown file `text.md` for a document:
 - DOCX: Code blocks do not have light gray background. The underlying
   DOCX-generating package does not seem to have a simple way of
   allowing this.https://github.com/pekrau/mdcompile/issues/76
+
+- DOCX: Internal links are not implemented. The underlying
+  DOCX-generating package does not provide a simple way to do this.
 
 - PDF: Code blocks do not have light gray background. The underlying
   PDF-generating package does not seem to honour this particular

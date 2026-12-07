@@ -1,4 +1,4 @@
-"Command-line interface to compile Markdown file(s)"
+"Command-line script to compile Markdown file(s) into a document (book or essay)."
 
 # For debugging.
 import icecream
@@ -12,11 +12,137 @@ import click
 from click_option_group import optgroup, MutuallyExclusiveOptionGroup
 
 import constants
-from docx_compiler import DocxCompiler
-from pdf_compiler import PdfCompiler
-from epub3_compiler import Epub3Compiler
-from html_compiler import HtmlCompiler
+from compiler import Compiler
+from docx_writer import DocxWriter
+from pdf_writer import PdfWriter
+from epub_writer import EpubWriter
+from html_writer import HtmlWriter
 from text import read_texts, Text
+
+
+@click.command()
+@click.help_option("--help", "-h")
+@click.option("--docx", "-D", is_flag=True, help="DOCX format.")
+@click.option("--pdf", "-P", is_flag=True, help="PDF format.")
+@click.option("--epub", "-E", is_flag=True, help="EPUB3 format.")
+@click.option("--html", "-H", is_flag=True, help="HTML format.")
+@click.option("--all", is_flag=True, help="All output formats.")
+@click.argument(
+    "inputpath",
+    default=None,
+    type=click.Path(exists=True, resolve_path=True, path_type=pathlib.Path),
+    help=f"Directory or Markdown file to compile. If directory, there must be a file '{constants.MAIN_FILENAME}' in it.",
+)
+@click.argument(
+    "outputpath",
+    default=None,
+    type=click.Path(exists=False, path_type=pathlib.Path),
+    help="Output file path (optional). Computed from INPUTPATH if not given.",
+)
+def cli(inputpath, outputpath, docx, pdf, epub, html, all):
+    "Command-line script to compile Markdown file(s) into a document (book or essay)."
+
+    total_timer = Timer()
+    click.echo(f"mdcompile {constants.__version__}")
+
+    if not inputpath:
+        raise click.UsageError("no INPUTPATH given")
+
+    if outputpath:
+        if outputpath.is_dir():
+            outputpath = outputpath / constants.OUTPUT_FILENAME
+        elif extension := outputpath.suffix.lower():
+            match extension:
+                case ".docx":
+                    docx = True
+                case ".pdf":
+                    pdf = True
+                case ".epub" | ".epub3":
+                    epub = True
+                case ".html":
+                    html = True
+                case _:
+                    raise click.UsageError("unknown file extension in OUTPUTPATH")
+    elif inputpath.is_dir():
+        outputpath = inputpath / constants.OUTPUT_FILENAME
+    else:
+        outputpath = inputpath
+
+    if all:
+        docx = pdf = epub = html = True
+
+    timer = Timer()
+    if inputpath.is_dir():
+        text = read_texts(inputpath)
+    else:
+        text = Text(inputpath)
+    click.echo(f"{len(text)} Markdown files read in {timer}.")
+
+    timer = Timer()
+    compiler = Compiler()
+    try:
+        compiler.parse(text)
+    except ValueError as error:
+        raise click.UsageError(str(error))
+    else:
+        click.echo(f"Parsed Markdown files in {timer}.")
+
+    timer = Timer()
+    try:
+        compiler.preprocess()
+    except ValueError as error:
+        raise click.UsageError(str(error))
+    else:
+        click.echo(f"Preprocessed Markdown files in {timer}.")
+
+    if compiler.reflib:
+        click.echo(f"{len(compiler.referenced)} references from '{compiler.reflib}'.")
+        if compiler.unresolved_references:
+            click.echo(
+                f"Unresolved references: {', '.join(sorted(compiler.unresolved_references))}"
+            )
+    else:
+        click.echo("No 'reflib' defined; no references resolved.")
+
+    if compiler.indexed is None:
+        click.echo("No indexing was done.")
+    else:
+        click.echo(f"{len(compiler.indexed)} terms indexed.")
+
+    any_output = False
+
+    if docx:
+        timer = Timer()
+        writer = DocxWriter(text, compiler.referenced, compiler.indexed)
+        filepath = writer.write(outputpath)
+        click.echo(f"Wrote '{filepath}' in {timer}.")
+        any_output = True
+
+    if pdf:
+        timer = Timer()
+        writer = PdfWriter(text, compiler.referenced, compiler.indexed)
+        filepath = writer.write(outputpath)
+        click.echo(f"Wrote '{filepath}' in {timer}.")
+        any_output = True
+
+    if epub:
+        timer = Timer()
+        writer = EpubWriter(text, compiler.referenced, compiler.indexed)
+        filepath = writer.write(outputpath)
+        click.echo(f"Wrote '{filepath}' in {timer}.")
+        any_output = True
+
+    if html:
+        timer = Timer()
+        writer = HtmlWriter(text, compiler.referenced, compiler.indexed)
+        filepath = writer.write(outputpath)
+        click.echo(f"Wrote '{filepath}' in {timer}.")
+        any_output = True
+
+    if not any_output:
+        click.echo(click.style("NOTE:", fg="black", bg="yellow"), nl=False)
+        click.echo(" No file produced; no output format was specified.")
+    click.echo(f"Total CPU time {total_timer}")
 
 
 class Timer:
@@ -26,135 +152,7 @@ class Timer:
         self.start = time.perf_counter()
 
     def __str__(self):
-        return f"CPU time: {time.perf_counter() - self.start:.3f} seconds."
-
-
-@click.command()
-@click.help_option("--help", "-h")
-@optgroup.group(
-    "Output formats",
-    cls=MutuallyExclusiveOptionGroup,
-    help="Formats to compile Markdown into. Overridden by an explicit extension in OUTPUTPATH.",
-)
-@optgroup.option("--docx", "-D", is_flag=True, help="DOCX format (default).")
-@optgroup.option("--pdf", "-P", is_flag=True, help="PDF format.")
-@optgroup.option("--epub3", "-E", is_flag=True, help="EPUB3 format.")
-@optgroup.option("--html", "-H", is_flag=True, help="HTML format.")
-@optgroup.option(
-    "--readme",
-    "-R",
-    is_flag=True,
-    help=f"Write out a '{constants.README_FILENAME}' file with a table of contents.",
-)
-@click.argument(
-    "inputpath",
-    default=None,
-    type=click.Path(exists=True, resolve_path=True, path_type=pathlib.Path),
-    help=f"Directory or Markdown file to compile. If directory, assumes the existence of the file '{constants.TEXT_FILENAME}' in it.",
-)
-@click.argument(
-    "outputpath",
-    default=None,
-    type=click.Path(exists=False, path_type=pathlib.Path),
-    help="Output file path (optional). Computed from INPUTPATH if not given. The file extension, if given, determines the output format.",
-)
-def cli(inputpath, outputpath, docx, pdf, epub3, html, readme):
-    "Command-line script to compile Markdown file(s)."
-    timer = Timer()
-    click.echo(f"mdcompile {constants.__version__}")
-
-    if not inputpath:
-        raise click.UsageError("no inputpath given")
-    elif inputpath.is_dir():
-        text = read_texts(inputpath)
-    else:
-        text = Text(inputpath)
-    click.echo(f"{len(text)} Markdown files read.")
-
-    if readme:
-        try:
-            compiler = get_compiler(text, format="epub3")  # Fastest compiler.
-        except ValueError as error:
-            raise click.UsageError(str(error))
-        if outputpath:
-            if outputpath.is_dir():
-                filepath = outputpath / constants.README_FILENAME
-            else:
-                filepath = outputpath
-        else:
-            if inputpath.is_dir():
-                filepath = inputpath / constants.README_FILENAME
-            else:
-                filepath = inputpath.parent / constants.README_FILENAME
-        with open(filepath, "w") as outfile:
-            outfile.write(compiler.text.title + "\n")
-            outfile.write("=" * len(compiler.text.title) + "\n\n")
-            for subtext in compiler.text:
-                if subtext is compiler.text:
-                    continue
-                outfile.write(" " * 5 * (len(subtext.ordinal) - 1))
-                outfile.write(f"{subtext.ordinal[-1]}. {subtext.title}\n")
-
-    else:
-        format = "html" if html else "epub3" if epub3 else "pdf" if pdf else "docx"
-        if outputpath:
-            if extension := outputpath.suffix.lower():
-                format = extension.lstrip(".")
-                if format == "epub":
-                    format = "epub3"
-        extension = f".{format}"
-        try:
-            compiler = get_compiler(text, format=format)
-        except ValueError as error:
-            raise click.UsageError(str(error))
-
-        if compiler.reflib:
-            click.echo(
-                f"{len(compiler.referenced)} references from '{compiler.reflib}'."
-            )
-            if compiler.unresolved_references:
-                click.echo(f"Unresolved references: {', '.join(sorted(compiler.unresolved_references))}")
-        else:
-            click.echo("No reflib defined; no references resolved.")
-
-        if inputpath.is_dir():
-            if outputpath is None:
-                outputpath = inputpath / constants.OUTPUT_FILENAME
-            elif outputpath.is_dir():
-                outputpath = outputpath / constants.OUTPUT_FILENAME
-        elif outputpath is None:
-            outputpath = inputpath.with_suffix(extension)
-
-        try:
-            filepath = compiler.write(outputpath.with_suffix(extension))
-        except (ValueError, IOError) as error:
-            raise click.UsageError(str(error))
-        if compiler.index_terms is None:
-            click.echo("No indexing was done.")
-        else:
-            click.echo(f"{len(compiler.index_terms)} terms indexed.")
-
-        if compiler.paragraph_number is not None:
-            click.echo(f"{compiler.paragraph_number} paragraphs.")
-
-    click.echo(f"Wrote '{filepath}'.")
-    click.echo(timer)
-
-
-def get_compiler(text, format="docx"):
-    "Create and return the compiler for the format."
-    match format:
-        case "docx":
-            compiler = DocxCompiler(text)
-        case "pdf":
-            compiler = PdfCompiler(text)
-        case "epub3":
-            compiler = Epub3Compiler(text)
-        case "html":
-            compiler = HtmlCompiler(text)
-        case _:
-            raise ValueError(f"unknown format '{format}'")
-    return compiler
+        return f"{round(1000 * (time.perf_counter() - self.start))} ms"
 
 
 if __name__ == "__main__":

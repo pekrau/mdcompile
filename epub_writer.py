@@ -1,14 +1,15 @@
-"Compile Markdown file(s) to EPUB3."
+"Write EPUB3."
+
+import epublication
 
 import constants
-from compiler import Compiler
-import epublication
 from html_mixin import HtmlMixin
 import utils
+from writer import Writer
 
 
-class Epub3Compiler(HtmlMixin, Compiler):
-    "Compile Markdown file(s) to EPUB3."
+class EpubWriter(HtmlMixin, Writer):
+    "Write EPUB3."
 
     STANDARD_CSS = """body {
   font-family: Helvetica, Arial, sans-serif;
@@ -133,7 +134,7 @@ a.contrast {
 
     def write_index(self):
         "Write the index section. Only for book."
-        assert self.index_terms
+        assert self.indexed
         self.current_section = epublication.Section(self.tx("Index"))
         self.document.add_section(self.current_section)
         self.stack = [self.current_section.body]

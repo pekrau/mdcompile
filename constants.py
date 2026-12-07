@@ -1,14 +1,13 @@
 "Constants."
 
-__version__ = "0.10.3"
+__version__ = "0.11.0"
 
 import re
 
 FRONTMATTER = re.compile(r"^---([\n\r].*?[\n\r])---[\n\r](.*)$", re.DOTALL)
 
-TEXT_FILENAME = "text.md"
+MAIN_FILENAME = "main.md"
 OUTPUT_FILENAME = "document"
-README_FILENAME = "README.md"
 
 MAX_LEVEL = 6
 

@@ -3,7 +3,6 @@
 import datetime as dt
 import pathlib
 
-import markdown
 import yaml
 
 import constants
@@ -17,15 +16,14 @@ def read_texts(directory, supertext=None, ordinal=None):
     """
     directory = pathlib.Path(directory)
     text = Text(
-        directory / constants.TEXT_FILENAME, supertext=supertext, ordinal=ordinal
+        directory / constants.MAIN_FILENAME, supertext=supertext, ordinal=ordinal
     )
     try:
         include = [directory / p for p in text.frontmatter["include"]]
     except KeyError:
         include = sorted(directory.iterdir())
         exclude = set(text.frontmatter.get("exclude", []))
-        exclude.add(constants.TEXT_FILENAME)
-        exclude.add(constants.README_FILENAME)
+        exclude.add(constants.MAIN_FILENAME)
         include = [p for p in include if p.name not in exclude]
         include = [p for p in include if not p.name.startswith(".")]
         include = [p for p in include if (p.is_dir() or p.suffix == ".md")]
@@ -62,7 +60,6 @@ class Text:
     def __init__(self, filepath, supertext=None, ordinal=None):
         """Read the Markdown file.
         Parse the YAML into frontmatter.
-        Parse the Markdown text into tokens.
         Append as subtext to the supertext, if any.
         """
         self.filepath = pathlib.Path(filepath)
@@ -73,8 +70,6 @@ class Text:
             supertext.subtexts.append(self)
         self.supertext = supertext
         self.frontmatter, self.text = split_file(self.filepath)
-        # Note: `inline` tokens are replaced by their children.
-        self.tokens = markdown.get_tokens(self.text, flatten=True)
         self.subtexts = []
 
     def __str__(self):
@@ -92,8 +87,8 @@ class Text:
             yield from iter(subtext)
 
     @property
-    def root(self):
-        "Return the root text."
+    def main(self):
+        "Return the main text."
         text = self
         while text.supertext is not None:
             text = text.supertext
@@ -142,7 +137,7 @@ class Text:
         try:
             return self.frontmatter["title"]
         except KeyError:
-            if self.filepath.name == constants.TEXT_FILENAME:
+            if self.filepath.name == constants.MAIN_FILENAME:
                 title = self.filepath.parent.stem
             else:
                 title = self.filepath.stem
@@ -171,7 +166,3 @@ class Text:
     @property
     def language(self):
         return self.frontmatter.get("language", constants.DEFAULT_LANGUAGE)
-
-    def get_tokens(self, type):
-        "Return the list of tokens of the given type."
-        return [t for t in self.tokens if t.type == type]
