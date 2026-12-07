@@ -25,24 +25,28 @@ Options:
   --all       All output formats.
 ```
 
-## Description of inputs
+## Input
 
-The input path may be an existing directory a Markdown file. A
+The input path may be an existing directory or a Markdown file. A
 Markdown file must have the file extension `.md`.
 
 If the input path is a file, it will be the only Markdown file to be
-compiled. The extension of the output path determines the output
-format, overriding any format option provided. A document prepared
-from a single Markdown file will have neither table of contents nor an
-index.
+compiled. A document prepared from a single Markdown file will have
+neither a table of contents nor an index.
 
-If the input path is a directory, all Markdown files and
+The extension of the output path determines the output format, adding
+to any format option provided.
+
+If the input path is a directory, the Markdown files and
 subdirectories within it will be compiled. The directory structure
 must be as follows:
 
-- The top directory and all its subdirectories must contain a `main.md` file.
+- The top directory must contain a `main.md` file.
   It contains frontmatter entries (see below) and a text preamble.
   These are optional; the file may be empty.
+
+- Each subdirectory may contain its own `main.md` file, but it is
+  optional.
 
 - Each Markdown file and subdirectory on the first level are compiled
   into chapters of the document.
