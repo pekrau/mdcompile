@@ -10,9 +10,9 @@ import docx.styles.style
 from docx.enum.style import WD_STYLE_TYPE
 from docx.enum.text import WD_COLOR_INDEX
 
-import constants
-import utils
-from writer import Writer
+from . import constants
+from . import utils
+from .writer import Writer
 
 EM_DASH = "\u2014"
 

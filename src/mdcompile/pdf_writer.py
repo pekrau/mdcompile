@@ -11,9 +11,9 @@ from reportlab.platypus.doctemplate import LayoutError
 from reportlab.platypus.tables import *
 from reportlab.platypus.tableofcontents import TableOfContents
 
-import constants
-import utils
-from writer import Writer
+from . import constants
+from . import utils
+from .writer import Writer
 
 
 class PdfWriter(Writer):

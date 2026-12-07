@@ -2,7 +2,7 @@
 
 import pathlib
 
-import constants
+from . import constants
 
 
 class Writer:

@@ -2,10 +2,10 @@
 
 import epublication
 
-import constants
-from html_mixin import HtmlMixin
-import utils
-from writer import Writer
+from . import constants
+from . import utils
+from .html_mixin import HtmlMixin
+from .writer import Writer
 
 
 class EpubWriter(HtmlMixin, Writer):

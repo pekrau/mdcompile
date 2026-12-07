@@ -2,24 +2,23 @@
 handling chapter and section hierarchy, indexed terms and references.
 """
 
-# For debugging.
-import icecream
+# # For debugging.
+# import icecream
 
-icecream.install()
+# icecream.install()
 
 import pathlib
 import time
 
 import click
-from click_option_group import optgroup, MutuallyExclusiveOptionGroup
 
-import constants
-from compiler import Compiler
-from docx_writer import DocxWriter
-from pdf_writer import PdfWriter
-from epub_writer import EpubWriter
-from html_writer import HtmlWriter
-from text import read_texts, Text
+from . import constants
+from .compiler import Compiler
+from .docx_writer import DocxWriter
+from .pdf_writer import PdfWriter
+from .epub_writer import EpubWriter
+from .html_writer import HtmlWriter
+from .text import read_texts, Text
 
 
 @click.command()
@@ -41,7 +40,7 @@ from text import read_texts, Text
     type=click.Path(exists=False, path_type=pathlib.Path),
     help="Output file path (optional). Computed from INPUTPATH if not given.",
 )
-def cli(inputpath, outputpath, docx, pdf, epub, html, all):
+def main(inputpath, outputpath, docx, pdf, epub, html, all):
     "Command-line script to compile Markdown file(s) into a document (book or essay)."
 
     total_timer = Timer()
@@ -158,4 +157,4 @@ class Timer:
 
 
 if __name__ == "__main__":
-    cli()
+    main()

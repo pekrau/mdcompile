@@ -2,8 +2,8 @@
 
 from contextlib import contextmanager
 
-import constants
-import utils
+from . import constants
+from . import utils
 
 
 class HtmlMixin:

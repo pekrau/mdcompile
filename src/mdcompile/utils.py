@@ -4,7 +4,7 @@ import datetime as dt
 import string
 import unicodedata
 
-import constants
+from . import constants
 
 SAFE_CHARACTERS = set(string.ascii_letters + string.digits + "-_")  # Blank is not safe.
 

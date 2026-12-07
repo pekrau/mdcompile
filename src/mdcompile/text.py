@@ -5,8 +5,8 @@ import pathlib
 
 import yaml
 
-import constants
-import utils
+from . import constants
+from . import utils
 
 
 def read_texts(directory, supertext=None, ordinal=None):

@@ -10,9 +10,9 @@ from mdit_py_plugins.gfm_autolink import gfm_autolink_plugin
 from mdit_py_plugins.subscript import sub_plugin
 from mdit_py_plugins.superscript import superscript_plugin
 
-import constants
-import text
-import utils
+from . import constants
+from . import text
+from . import utils
 
 
 class Compiler:

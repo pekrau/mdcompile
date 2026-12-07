@@ -2,4 +2,4 @@
 handling chapter and section hierarchy, indexed terms and references.
 """
 
-from constants import __version__
+from .constants import __version__
