@@ -33,25 +33,25 @@ Options:
 especially [Running tools](https://docs.astral.sh/uv/guides/tools/#running-tools)):
 
 ```
-$ uvx mdcompile inputfile_or_dir --epub
+uvx mdcompile inputfile_or_dir --epub
 ```
 
 Use the output option of your choice.
 
-**Alternative 1:** Install the `mdcompile` tool using `pipx`. I will be globally
+**Alternative 1:** Install the `mdcompile` tool using `pipx`. It will be globally
 available.
 
 ```
-$ pipx mdcompile
-$ mdcompile inputfile_or_dir --epub
+pipx mdcompile
+mdcompile inputfile_or_dir --epub
 ```
 
 **Alternative 2:** Create a virtual environment, activate it and install
 the `mdcompile` tool into it using `pip`:
 
 ```
-$ pip install mdcompile
-$ mdcompile inputfile_or_dir --epub
+pip install mdcompile
+mdcompile inputfile_or_dir --epub
 ```
 
 ## Input
