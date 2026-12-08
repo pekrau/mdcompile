@@ -96,8 +96,8 @@ Markdown file `main.md` for a document:
 - `paragraph-number`: Boolean `true` or `false` (default): Whether to
   write the number of each paragraph in the text.
 
-- `refdir`: The path to the refdir-style references library directory.
-  Default: environment variable REFDIR_DIR
+- `reflib`: The path to the references library directory. Default:
+  environment variable `REFLIB_DIR`.
 
 - `description`: Description. Default: none.
 
