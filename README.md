@@ -5,10 +5,11 @@ Compile Markdown file(s) into a book in DOCX, PDF, EPUB3 or HTML format,
 handling chapter and section hierarchy, indexed terms and references.
 
 ```
-Usage: mdcompile.py [OPTIONS] [INPUTPATH] [OUTPUTPATH]
+Usage: mdcompile [OPTIONS] [INPUTPATH] [OUTPUTPATH]
 
-  Command-line script to compile Markdown file(s) into a document (book or
-  essay).
+  Command-line script to compile Markdown file(s) into a book in DOCX, PDF,
+  EPUB3 or HTML format, handling chapter and section hierarchy, indexed terms
+  and references.
 
 Positional arguments:
   [INPUTPATH]   Directory or Markdown file to compile. If directory, there
@@ -18,11 +19,11 @@ Positional arguments:
 
 Options:
   -h, --help  Show this message and exit.
-  -D, --docx  DOCX format.
-  -P, --pdf   PDF format.
-  -E, --epub  EPUB3 format.
-  -H, --html  HTML format.
-  --all       All output formats.
+  -D, --docx  Generate DOCX format file.
+  -P, --pdf   Generate PDF format file.
+  -E, --epub  Generate EPUB3 format file.
+  -H, --html  Generate HTML format file.
+  --all       Generate files for all output formats.
 ```
 
 ## Input
@@ -33,9 +34,6 @@ Markdown file must have the file extension `.md`.
 If the input path is a file, it will be the only Markdown file to be
 compiled. A document prepared from a single Markdown file will have
 neither a table of contents nor an index.
-
-The extension of the output path determines the output format, adding
-to any format option provided.
 
 If the input path is a directory, the Markdown files and
 subdirectories within it will be compiled. The directory structure
@@ -108,6 +106,47 @@ Markdown file `main.md` for a document:
 - `publisher`: Publisher. Default: none.
 
 - `rights`: Copyright notice or similar. Default: none.
+
+
+## Markdown extensions
+
+The Markdown syntax defined by [CommonMark](https://commonmark.org/help/)
+is supported. In addition, the following syntax extensions are supported:
+
+- Footnote references `[^a-label]`, and the corresponding block `[^a-label]: ...`
+  for the footnote definition.
+  See [Markdown-it-py docs](https://mdit-py-plugins.readthedocs.io/en/latest/#footnotes)
+
+- Autolinks, making bare `http(s)://` (and similar) URLs into clickable links.
+  See [Markdown-it-py docs](https://mdit-py-plugins.readthedocs.io/en/latest/#gfm-autolinks)
+
+- Subscript using `~down~`. Blanks must be escaped.
+  See [Markdown-it-py docs](https://mdit-py-plugins.readthedocs.io/en/latest/#subscripts)
+
+- Superscript using `^up^`. Blanks must be escaped.
+  See [Markdown-it-py docs](https://mdit-py-plugins.readthedocs.io/en/latest/#superscripts)
+
+- Indexing of terms using `[#term|canonical]`, where `term` is the
+  word to be displayed, and `canonical` (optional) is the word to be
+  added to the index.
+
+- References to literature using `[@Name 2000]` where `Name 2000` is
+  the key to the entry in the reference library. The reference library
+  is a directory defined either by the environment variable
+  `REFLIB_DIR` or by the frontmatter entry `reflib` in the `main.md`
+  file. Each reference entry resides in its own Markdown file with frontmatter
+  providing the bibliographic information. (To be documented...)
+
+## Output
+
+The output format(s) is determined by giving one or more format options.
+
+An output path can be provided for giving the output file(s) an specific name.
+If no output path is provided, it will default to the file name `document` (with
+appropriate extension) in the same directory as the input file(s).
+
+The extension of the output path can be used to determine the output format.
+The implied format will be added to any format option provided.
 
 
 ## Known issues

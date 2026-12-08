@@ -1,6 +1,6 @@
 [project]
 name = "mdcompile"
-version = "0.11.1"
+version = "0.11.3"
 description = "Compile Markdown file(s) into a book in DOCX, PDF, EPUB3 or HTML format, handling chapter and section hierarchy, indexed terms and references."
 readme = "README.md"
 authors = [
@@ -11,7 +11,7 @@ license-files = ["LICENSE"]
 
 requires-python = ">=3.14"
 dependencies = [
-    "click>=8.5.1",
+    "click>=8.1.0",
     "epublication>=0.6.2",
     "markdown-it-py[plugins]>=4.3.0",
     "python-docx>=1.2.0",
@@ -22,15 +22,14 @@ dependencies = [
 keywords = ["python"]
 classifiers = [
   "Development Status :: 3 - Alpha",
-  "Intended Audience :: Developers",
+  "Intended Audience :: End Users/Desktop",
   "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3.12",
-  "Programming Language :: Python :: 3.13",
   "Programming Language :: Python :: 3.14",
+  "Topic :: Text Processing :: Markup :: Markdown",
 ]
 
 [project.scripts]
-mdcompile = "mdcompile:main.main"
+mdcompile = "mdcompile:cli.main"
 
 [project.urls]
 Homepage = "https://github.com/pekrau/mdcompile"
@@ -45,3 +44,8 @@ name = "testpypi"
 url = "https://test.pypi.org/simple/"
 publish-url = "https://test.pypi.org/legacy/"
 explicit = true
+
+[dependency-groups]
+dev = [
+    "icecream>=2.3.0",
+]

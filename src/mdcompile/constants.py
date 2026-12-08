@@ -1,7 +1,5 @@
 "Constants."
 
-__version__ = "0.11.1"
-
 import re
 
 FRONTMATTER = re.compile(r"^---([\n\r].*?[\n\r])---[\n\r](.*)$", re.DOTALL)

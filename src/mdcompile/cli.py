@@ -13,6 +13,7 @@ import time
 import click
 
 from . import constants
+from . import __version__
 from .compiler import Compiler
 from .docx_writer import DocxWriter
 from .pdf_writer import PdfWriter
@@ -23,11 +24,11 @@ from .text import read_texts, Text
 
 @click.command()
 @click.help_option("--help", "-h")
-@click.option("--docx", "-D", is_flag=True, help="DOCX format.")
-@click.option("--pdf", "-P", is_flag=True, help="PDF format.")
-@click.option("--epub", "-E", is_flag=True, help="EPUB3 format.")
-@click.option("--html", "-H", is_flag=True, help="HTML format.")
-@click.option("--all", is_flag=True, help="All output formats.")
+@click.option("--docx", "-D", is_flag=True, help="Generate DOCX format file.")
+@click.option("--pdf", "-P", is_flag=True, help="Generate PDF format file.")
+@click.option("--epub", "-E", is_flag=True, help="Generate EPUB3 format file.")
+@click.option("--html", "-H", is_flag=True, help="Generate HTML format file.")
+@click.option("--all", is_flag=True, help="Generate files for all output formats.")
 @click.argument(
     "inputpath",
     default=None,
@@ -41,10 +42,13 @@ from .text import read_texts, Text
     help="Output file path (optional). Computed from INPUTPATH if not given.",
 )
 def main(inputpath, outputpath, docx, pdf, epub, html, all):
-    "Command-line script to compile Markdown file(s) into a document (book or essay)."
+    """Command-line script to compile Markdown file(s) into a book in
+    DOCX, PDF, EPUB3 or HTML format, handling chapter and section hierarchy,
+    indexed terms and references.
+    """
 
     total_timer = Timer()
-    click.echo(f"mdcompile {constants.__version__}")
+    click.echo(f"mdcompile {__version__}")
 
     if not inputpath:
         raise click.UsageError("no INPUTPATH given")
@@ -99,16 +103,13 @@ def main(inputpath, outputpath, docx, pdf, epub, html, all):
     if compiler.reflib:
         click.echo(f"{len(compiler.referenced)} references from '{compiler.reflib}'.")
         if compiler.unresolved_references:
-            click.echo(
-                f"Unresolved references: {', '.join(sorted(compiler.unresolved_references))}"
-            )
+            click.echo(click.style("Unresolved references:", fg="bright_red"), nl=False)
+            click.echo(f" {', '.join(sorted(compiler.unresolved_references))}")
     else:
-        click.echo("No 'reflib' defined; no references resolved.")
+        click.echo(click.style("No 'reflib' defined.", fg="bright_red"), nl=False)
+        click.echo(" No references resolved.")
 
-    if compiler.indexed is None:
-        click.echo("No indexing was done.")
-    else:
-        click.echo(f"{len(compiler.indexed)} terms indexed.")
+    click.echo(f"{len(compiler.indexed)} terms indexed.")
 
     any_output = False
 
@@ -141,8 +142,9 @@ def main(inputpath, outputpath, docx, pdf, epub, html, all):
         any_output = True
 
     if not any_output:
-        click.echo(click.style("NOTE:", fg="black", bg="yellow"), nl=False)
-        click.echo(" No file produced; no output format was specified.")
+        click.echo(click.style("No file produced.", fg="bright_red"), nl=False)
+        click.echo(" No output format was specified.")
+
     click.echo(f"Total CPU time {total_timer}")
 
 
