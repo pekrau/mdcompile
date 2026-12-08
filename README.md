@@ -126,6 +126,9 @@ is supported. In addition, the following syntax extensions are supported:
 - Superscript using `^up^`. Blanks must be escaped.
   See [Markdown-it-py docs](https://mdit-py-plugins.readthedocs.io/en/latest/#superscripts)
 
+- Replacements of certain text constructs, such as `(c)` to `©`.
+  See [Markdown-it-py docs](https://markdown-it-py.readthedocs.io/en/latest/using.html#typographic-components)
+
 - Indexing of terms using `[#term|canonical]`, where `term` is the
   word to be displayed, and `canonical` (optional) is the word to be
   added to the index.
@@ -135,7 +138,7 @@ is supported. In addition, the following syntax extensions are supported:
   is a directory defined either by the environment variable
   `REFLIB_DIR` or by the frontmatter entry `reflib` in the `main.md`
   file. Each reference entry resides in its own Markdown file with frontmatter
-  providing the bibliographic information. (To be documented...)
+  providing the bibliographic information. (XXX To be documented...)
 
 ## Output
 
