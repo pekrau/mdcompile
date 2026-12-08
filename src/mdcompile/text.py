@@ -88,11 +88,24 @@ class Text:
 
     @property
     def main(self):
-        "Return the main text."
+        "Return the main text for this text, possibly itself."
         text = self
         while text.supertext is not None:
             text = text.supertext
         return text
+
+    @property
+    def chapter(self):
+        """Return the chapter this text is part of, possibly itself.
+        Raise ValueError if this is the main text.
+        """
+        main = self.main
+        if self is main:
+            raise ValueError("text is main; has no chapter")
+        chapter = self
+        while chapter.supertext is not main:
+            chapter = chapter.supertext
+        return chapter
 
     @property
     def level(self):

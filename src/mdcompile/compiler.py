@@ -30,10 +30,12 @@ class Compiler:
             .use(reference_plugin)
         )
 
-    def parse(self, text: text.Text):
-        # For all texts, parse the Markdown text into tokens.
-        self.text = text
-        for text in self.text:
+    def parse(self, main: text.Text):
+        # For all texts in main, parse the Markdown text into tokens.
+        if main.level != 0:
+            raise ValueError("Text instance must be top level")
+        self.main = main
+        for text in self.main:
             text.tokens = self._replace_inline(self.md.parse(text.text))
 
     def _replace_inline(self, tokens):
@@ -50,9 +52,9 @@ class Compiler:
 
     def preprocess(self):
         "Preprocess tokens: collect footnotes, references and index terms."
-        # Footnotes location for book in top text frontmatter.
-        if self.text.subtexts:
-            footnotes_location = self.text.frontmatter.get(
+        # Footnotes location for book in main frontmatter.
+        if self.main.subtexts:
+            footnotes_location = self.main.frontmatter.get(
                 "footnotes-location", constants.FOOTNOTES_TEXT
             )
         # Footnotes location is always 'text' for essay (single Markdown file).
@@ -61,7 +63,7 @@ class Compiler:
 
         self.referenced = {}  # Key: reference key, value: reference dict.
         self.unresolved_references = set()
-        if not (path := self.text.frontmatter.get("reflib")):
+        if not (path := self.main.frontmatter.get("reflib")):
             path = os.environ.get("REFLIB_DIR")
         if path:
             self.reflib = RefLib(path)
@@ -69,7 +71,7 @@ class Compiler:
             self.reflib = {}
         self.indexed = {}  # Key: canonical, value: set of texts.
 
-        for text in self.text:
+        for text in self.main:
             footnotes = {}  # Key: label; value: definition dict.
             footnote_tokens = None
             footnote_block_open_pos = None
@@ -96,7 +98,7 @@ class Compiler:
                                 reference["texts"] = [text]
 
                     case "index":
-                        if self.text.subtexts:  # A book: store indexed terms.
+                        if self.main.subtexts:  # A book: store indexed terms.
                             try:
                                 self.indexed[token.meta["canonical"]].add(text)
                             except KeyError:
@@ -146,8 +148,8 @@ class Compiler:
                         footnote["tokens"][0].meta["textid"] = text.identifier
 
                 case constants.FOOTNOTES_CHAPTER:
-                    #  This text is a chapter, or is main text; keep footnotes here.
-                    if text.supertext is self.text or text is self.text:
+                    #  This text is a chapter, or is main; keep footnotes here.
+                    if text.supertext is self.main or text is self.main:
                         text.footnotes = footnotes
                         for number, footnote in enumerate(footnotes.values(), start=1):
                             footnote["ref"].meta["number"] = number
@@ -156,9 +158,7 @@ class Compiler:
                             footnote["tokens"][0].meta["textid"] = text.identifier
                     # This is part of a chapter; collect footnotes in chapter text.
                     else:
-                        chapter = text
-                        while chapter.supertext is not self.text:
-                            chapter = chapter.supertext
+                        chapter = text.chapter
                         for number, footnote in enumerate(
                             footnotes.values(), start=len(chapter.footnotes) + 1
                         ):
@@ -173,9 +173,9 @@ class Compiler:
                         chapter.footnotes.update(footnotes)
 
                 case constants.FOOTNOTES_BOOK:
-                    # Collect all footnotes in the main text.
-                    if text is self.text:
-                        self.text.footnotes = footnotes
+                    # Collect all footnotes in the main.
+                    if text is self.main:
+                        self.main.footnotes = footnotes
                         for number, footnote in enumerate(footnotes.values(), start=1):
                             footnote["ref"].meta["number"] = number
                             footnote["ref"].meta["textid"] = text.identifier
@@ -183,9 +183,9 @@ class Compiler:
                             footnote["tokens"][0].meta["textid"] = text.identifier
                     else:
                         for number, footnote in enumerate(
-                            footnotes.values(), start=len(self.text.footnotes) + 1
+                            footnotes.values(), start=len(self.main.footnotes) + 1
                         ):
-                            if footnote["label"] in self.text.footnotes:
+                            if footnote["label"] in self.main.footnotes:
                                 raise ValueError(
                                     f"footnote label collision '{footnote['label']}' in {text.ordinal_title}"
                                 )
@@ -193,7 +193,7 @@ class Compiler:
                             footnote["ref"].meta["textid"] = text.identifier
                             footnote["tokens"][0].meta["number"] = number
                             footnote["tokens"][0].meta["textid"] = text.identifier
-                        self.text.footnotes.update(footnotes)
+                        self.main.footnotes.update(footnotes)
 
 
 class RefLib:

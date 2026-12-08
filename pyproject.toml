@@ -1,6 +1,6 @@
 [project]
 name = "mdcompile"
-version = "0.11.3"
+version = "0.11.4"
 description = "Compile Markdown file(s) into a book in DOCX, PDF, EPUB3 or HTML format, handling chapter and section hierarchy, indexed terms and references."
 readme = "README.md"
 authors = [
@@ -29,7 +29,7 @@ classifiers = [
 ]
 
 [project.scripts]
-mdcompile = "mdcompile:cli.main"
+mdcompile = "mdcompile:cli.cli"
 
 [project.urls]
 Homepage = "https://github.com/pekrau/mdcompile"

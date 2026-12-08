@@ -11,6 +11,7 @@ from reportlab.platypus.doctemplate import LayoutError
 from reportlab.platypus.tables import *
 from reportlab.platypus.tableofcontents import TableOfContents
 
+from . import __version__
 from . import constants
 from . import utils
 from .writer import Writer
@@ -329,7 +330,7 @@ class PdfWriter(Writer):
                 author=", ".join(self.text.authors),
                 language=self.text.language,
                 subject=self.text.frontmatter.get("subject"),
-                creator=f"mdcompile {constants.__version__}",
+                creator=f"mdcompile {__version__}",
                 date=self.text.modified,
             )
             if self.toc:

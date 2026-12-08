@@ -41,8 +41,8 @@ from .text import read_texts, Text
     type=click.Path(exists=False, path_type=pathlib.Path),
     help="Output file path (optional). Computed from INPUTPATH if not given.",
 )
-def main(inputpath, outputpath, docx, pdf, epub, html, all):
-    """Command-line script to compile Markdown file(s) into a book in
+def cli(inputpath, outputpath, docx, pdf, epub, html, all):
+    """Command-line tool to compile Markdown file(s) into a book in
     DOCX, PDF, EPUB3 or HTML format, handling chapter and section hierarchy,
     indexed terms and references.
     """
@@ -78,15 +78,15 @@ def main(inputpath, outputpath, docx, pdf, epub, html, all):
 
     timer = Timer()
     if inputpath.is_dir():
-        text = read_texts(inputpath)
+        main = read_texts(inputpath)
     else:
-        text = Text(inputpath)
-    click.echo(f"{len(text)} Markdown files read in {timer}.")
+        main = Text(inputpath)
+    click.echo(f"{len(main)} Markdown files read in {timer}.")
 
     timer = Timer()
     compiler = Compiler()
     try:
-        compiler.parse(text)
+        compiler.parse(main)
     except ValueError as error:
         raise click.UsageError(str(error))
     else:
@@ -109,34 +109,37 @@ def main(inputpath, outputpath, docx, pdf, epub, html, all):
         click.echo(click.style("No 'reflib' defined.", fg="bright_red"), nl=False)
         click.echo(" No references resolved.")
 
-    click.echo(f"{len(compiler.indexed)} terms indexed.")
+    if len(main) == 1:
+        click.echo("No index generated for a single Markdown file.")
+    else:
+        click.echo(f"{len(compiler.indexed)} terms indexed.")
 
     any_output = False
 
     if docx:
         timer = Timer()
-        writer = DocxWriter(text, compiler.referenced, compiler.indexed)
+        writer = DocxWriter(main, compiler.referenced, compiler.indexed)
         filepath = writer.write(outputpath)
         click.echo(f"Wrote '{filepath}' in {timer}.")
         any_output = True
 
     if pdf:
         timer = Timer()
-        writer = PdfWriter(text, compiler.referenced, compiler.indexed)
+        writer = PdfWriter(main, compiler.referenced, compiler.indexed)
         filepath = writer.write(outputpath)
         click.echo(f"Wrote '{filepath}' in {timer}.")
         any_output = True
 
     if epub:
         timer = Timer()
-        writer = EpubWriter(text, compiler.referenced, compiler.indexed)
+        writer = EpubWriter(main, compiler.referenced, compiler.indexed)
         filepath = writer.write(outputpath)
         click.echo(f"Wrote '{filepath}' in {timer}.")
         any_output = True
 
     if html:
         timer = Timer()
-        writer = HtmlWriter(text, compiler.referenced, compiler.indexed)
+        writer = HtmlWriter(main, compiler.referenced, compiler.indexed)
         filepath = writer.write(outputpath)
         click.echo(f"Wrote '{filepath}' in {timer}.")
         any_output = True
@@ -159,4 +162,4 @@ class Timer:
 
 
 if __name__ == "__main__":
-    main()
+    cli()

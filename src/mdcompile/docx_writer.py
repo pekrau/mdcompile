@@ -10,6 +10,7 @@ import docx.styles.style
 from docx.enum.style import WD_STYLE_TYPE
 from docx.enum.text import WD_COLOR_INDEX
 
+from . import __version__
 from . import constants
 from . import utils
 from .writer import Writer
@@ -103,7 +104,7 @@ class DocxWriter(Writer):
         self.doc.core_properties.author = ", ".join(self.text.authors)
         self.doc.core_properties.language = self.text.language
         self.doc.core_properties.subject = self.text.frontmatter.get("subject")
-        self.doc.core_properties.contributor = f"mdcompile {constants.__version__}"
+        self.doc.core_properties.contributor = f"mdcompile {__version__}"
         self.doc.core_properties.category = "book" if self.text.subtexts else "essay"
         self.doc.core_properties.date = self.text.modified
 

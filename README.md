@@ -7,7 +7,7 @@ handling chapter and section hierarchy, indexed terms and references.
 ```
 Usage: mdcompile [OPTIONS] [INPUTPATH] [OUTPUTPATH]
 
-  Command-line script to compile Markdown file(s) into a book in DOCX, PDF,
+  Command-line tool to compile Markdown file(s) into a book in DOCX, PDF,
   EPUB3 or HTML format, handling chapter and section hierarchy, indexed terms
   and references.
 
@@ -28,8 +28,8 @@ Options:
 
 ## Input
 
-The input path may be an existing directory or a Markdown file. A
-Markdown file must have the file extension `.md`.
+The input path may be an existing directory containing Markdown files,
+or a single Markdown file. A Markdown file must have the file extension `.md`.
 
 If the input path is a file, it will be the only Markdown file to be
 compiled. A document prepared from a single Markdown file will have
