@@ -7,6 +7,7 @@ language: en
 description: A description of the essay.
 subject: mdcompile, test, essay
 rights: Copyright (C) 2026 Per Kraulis
+references: references
 paragraph-number: true
 ---
 # An additional title
@@ -22,7 +23,7 @@ paragraph-number: true
 
 ***
 
-Another [#paragraph]. [@Popper 1945]
+Another [#paragraph]. [@popper2017-iu]
 
     Code block
     Another line.

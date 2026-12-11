@@ -164,16 +164,16 @@ a.contrast {
                 result = f"{self.tx('Footnotes')}.xhtml#{self.get_footnote_id(token)}"
         return result
 
-    def get_ref_href(self, key, text):
+    def get_ref_href(self, id, text):
         "Href to the reference in the text."
-        return f"{text.identifier}.xhtml#{self.get_ref_id(key)}"
+        return f"{text.identifier}.xhtml#{self.get_ref_id(id)}"
 
     def get_reference_href(self, token):
         "Href to the reference."
         if self.text.subtexts:
-            return f"{self.tx('References')}.xhtml#{self.get_reference_id(token.meta['key'])}"
+            return f"{self.tx('References')}.xhtml#{self.get_reference_id(token.meta['id'])}"
         else:
-            return f"#{self.get_reference_id(token.meta['key'])}"
+            return f"#{self.get_reference_id(token.meta['id'])}"
 
     def get_index_href(self, canonical):
         "Href to the index entry."

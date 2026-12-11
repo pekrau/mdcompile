@@ -8,9 +8,10 @@ from . import constants
 class Writer:
     "Abstract writer of book from compiled Markdown."
 
-    def __init__(self, text, referenced, indexed):
+    def __init__(self, text, referenced, styling, indexed):
         self.text = text
         self.referenced = referenced
+        self.styling = styling
         self.indexed = indexed
 
         # Get output parameters from text frontmatter.

@@ -7,6 +7,7 @@ language: en
 description: A description of the essay.
 subject: mdcompile, test, essay
 rights: Copyright (C) 2026 Per Kraulis
+references: references
 ---
 > The purpose of writing is to inflate weak ideas.
 >

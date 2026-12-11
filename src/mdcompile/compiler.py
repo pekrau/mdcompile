@@ -18,7 +18,7 @@ from . import utils
 class Compiler:
     "Compiler to parse and preprocess Markdown text file(s) in Text instances."
 
-    def __init__(self):
+    def __init__(self, reflib=None):
         md = MarkdownIt("commonmark", {"typographer": True})
         md.enable("replacements")
         self.md = (
@@ -29,6 +29,7 @@ class Compiler:
             .use(index_plugin)
             .use(reference_plugin)
         )
+        self.reflib = reflib or {}
 
     def parse(self, main: text.Text):
         # For all texts in main, parse the Markdown text into tokens.
@@ -61,15 +62,9 @@ class Compiler:
         else:
             footnotes_location = constants.FOOTNOTES_TEXT
 
-        self.referenced = {}  # Key: reference key, value: reference dict.
+        self.referenced = {}  # Key: id; value: reference dict.
         self.unresolved_references = set()
-        if not (path := self.main.frontmatter.get("reflib")):
-            path = os.environ.get("REFLIB_DIR")
-        if path:
-            self.reflib = RefLib(path)
-        else:
-            self.reflib = {}
-        self.indexed = {}  # Key: canonical, value: set of texts.
+        self.indexed = {}  # Key: canonical; value: set of texts.
 
         for text in self.main:
             footnotes = {}  # Key: label; value: definition dict.
@@ -85,16 +80,16 @@ class Compiler:
                 match token.type:
 
                     case "reference":
-                        key = token.meta["key"]
+                        id = token.meta["id"]
                         try:
-                            reference = self.reflib[key]
+                            reference = self.reflib[id]
                         except KeyError:
-                            self.unresolved_references.add(key)
+                            self.unresolved_references.add(id)
                         else:
                             try:
-                                self.referenced[key]["texts"].append(text)
+                                self.referenced[id]["texts"].append(text)
                             except KeyError:
-                                self.referenced[key] = reference
+                                self.referenced[id] = reference
                                 reference["texts"] = [text]
 
                     case "index":
@@ -196,30 +191,6 @@ class Compiler:
                         self.main.footnotes.update(footnotes)
 
 
-class RefLib:
-    "Access reflib entries."
-
-    def __init__(self, dirpath):
-        if not dirpath:
-            raise ValueError("no dirpath provided")
-        dirpath = pathlib.Path(dirpath)
-        if not dirpath.exists():
-            raise IOError(f"no such reflib directory: {dirpath}")
-        if not dirpath.is_dir():
-            raise IOError(f"reflib path is not a directory: {dirpath}")
-        self.dirpath = dirpath
-
-    def __str__(self):
-        return str(self.dirpath)
-
-    def __getitem__(self, key):
-        "Return the reference as a dictionary, given the key 'Lastname year'."
-        filepath = self.dirpath / f"{utils.safe(key)}.md"
-        if not filepath.exists():
-            raise KeyError(key)
-        return text.split_file(filepath)[0]  # Return frontmatter only.
-
-
 def index_plugin(md: MarkdownIt) -> None:
     "Markdown-it-py plugin to introduce index markup using [# ]."
     md.inline.ruler.after("emphasis", "index", index_tokenize)
@@ -311,7 +282,7 @@ def reference_tokenize(state: StateInline, silent: bool) -> bool:
         state.pos = start
         return False
 
-    key = state.src[start + 2 : state.pos]
+    id = state.src[start + 2 : state.pos]
 
     # Found a valid pair, so update posMax and pos
     state.posMax = state.pos
@@ -321,7 +292,7 @@ def reference_tokenize(state: StateInline, silent: bool) -> bool:
     token = state.push("reference", "", 0)
     token.markup = "[@ ]"
     token.content = ""
-    token.meta["key"] = key
+    token.meta["id"] = id.casefold()
 
     state.pos = state.posMax + 1
     state.posMax = maximum

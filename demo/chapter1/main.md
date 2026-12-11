@@ -41,4 +41,4 @@ A link to the [Python home page](https://python.org/).
 And a useful link to a
 **[Markdown syntax description](https://www.markdownguide.org/basic-syntax/)**, in bold.
 
-And finally a reference to [@Popper 1945] and another [@Jensen 2007].
+And finally a reference to [@Popper2017-iu] and another [@Hamann2011-ah].

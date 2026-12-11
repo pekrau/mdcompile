@@ -9,6 +9,8 @@ subject: mdcompile, test, book
 rights: Copyright (C) 2026 Per Kraulis
 exclude:
 - essay.md
+- references
+references: references
 footnotes-location: chapter
 ---
 > The purpose of writing is to inflate weak ideas.

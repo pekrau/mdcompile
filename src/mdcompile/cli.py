@@ -3,14 +3,16 @@ handling chapter and section hierarchy, indexed terms and references.
 """
 
 # # For debugging.
-# import icecream
+import icecream
 
-# icecream.install()
+icecream.install()
 
 import pathlib
 import time
 
 import click
+from referenceshandler.library import Library
+from referenceshandler.styling import DefaultStyling
 
 from . import constants
 from . import __version__
@@ -84,7 +86,22 @@ def cli(inputpath, outputpath, docx, pdf, epub, html, all):
     click.echo(f"{len(main)} Markdown files read in {timer}.")
 
     timer = Timer()
-    compiler = Compiler()
+    # Read the references library.
+    try:
+        path = main.frontmatter["references"]
+        path = main.filepath.parent.joinpath(path)
+    except KeyError:
+        reflib = {}
+    else:
+        reflib = Library()
+        if path.is_dir():
+            # XXX patch files need to be used in conjunction with parent file.
+            for child in path.iterdir():
+                reflib.read(child)
+    click.echo(f"{len(reflib)} references read from '{path}' in {timer}.")
+
+    timer = Timer()
+    compiler = Compiler(reflib)
     try:
         compiler.parse(main)
     except ValueError as error:
@@ -101,7 +118,7 @@ def cli(inputpath, outputpath, docx, pdf, epub, html, all):
         click.echo(f"Preprocessed Markdown files in {timer}.")
 
     if compiler.reflib:
-        click.echo(f"{len(compiler.referenced)} references from '{compiler.reflib}'.")
+        click.echo(f"{len(compiler.referenced)} references used.")
         if compiler.unresolved_references:
             click.echo(click.style("Unresolved references:", fg="bright_red"), nl=False)
             click.echo(f" {', '.join(sorted(compiler.unresolved_references))}")
@@ -114,32 +131,33 @@ def cli(inputpath, outputpath, docx, pdf, epub, html, all):
     else:
         click.echo(f"{len(compiler.indexed)} terms indexed.")
 
+    styling = DefaultStyling()
     any_output = False
 
     if docx:
         timer = Timer()
-        writer = DocxWriter(main, compiler.referenced, compiler.indexed)
+        writer = DocxWriter(main, compiler.referenced, styling, compiler.indexed)
         filepath = writer.write(outputpath)
         click.echo(f"Wrote '{filepath}' in {timer}.")
         any_output = True
 
     if pdf:
         timer = Timer()
-        writer = PdfWriter(main, compiler.referenced, compiler.indexed)
+        writer = PdfWriter(main, compiler.referenced, styling, compiler.indexed)
         filepath = writer.write(outputpath)
         click.echo(f"Wrote '{filepath}' in {timer}.")
         any_output = True
 
     if epub:
         timer = Timer()
-        writer = EpubWriter(main, compiler.referenced, compiler.indexed)
+        writer = EpubWriter(main, compiler.referenced, styling, compiler.indexed)
         filepath = writer.write(outputpath)
         click.echo(f"Wrote '{filepath}' in {timer}.")
         any_output = True
 
     if html:
         timer = Timer()
-        writer = HtmlWriter(main, compiler.referenced, compiler.indexed)
+        writer = HtmlWriter(main, compiler.referenced, styling, compiler.indexed)
         filepath = writer.write(outputpath)
         click.echo(f"Wrote '{filepath}' in {timer}.")
         any_output = True

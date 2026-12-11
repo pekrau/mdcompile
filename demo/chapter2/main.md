@@ -5,7 +5,7 @@ And here is a footnote which really should be on the title page.[^no_ai]
 
 [^no_ai]: No AI was used to generate this text.
 
-I am here referencing [@Darwin 1859] about the theory of evolution.
+I am here referencing [@Darwin2013-cv].
 
 Testing out an [#indexed] item.
 

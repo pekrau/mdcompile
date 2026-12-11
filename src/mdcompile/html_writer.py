@@ -167,13 +167,13 @@ class HtmlWriter(HtmlMixin, Writer):
         "Href to the footnote definition."
         return f"#{self.get_footnote_id(token)}"
 
-    def get_ref_href(self, key, text):
+    def get_ref_href(self, id, text):
         "Href to the reference in the text."
-        return f"#{self.get_ref_id(key)}"
+        return f"#{self.get_ref_id(id)}"
 
     def get_reference_href(self, token):
         "Href to the reference."
-        return f"#{self.get_reference_id(token.meta['key'])}"
+        return f"#{self.get_reference_id(token.meta['id'])}"
 
     def get_index_href(self, canonical):
         "Href to the index entry."

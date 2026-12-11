@@ -83,115 +83,45 @@ class HtmlMixin:
         assert self.referenced
         references = sorted(self.referenced.items())
         if self.reference_usage:
-            for key, reference in references:
+            for id, reference in references:
                 # Equivalent to <p> element in display, apparently.
                 with self.element("dl"):
                     with self.element("dt"):
-                        self.write_reference_entry(key, reference)
+                        self.write_reference_entry(id, reference)
                     # Texts in which reference is used.
                     with self.element("dd"):
                         for text in reference["texts"]:
                             with self.element("a") as a:
-                                a["href"] = self.get_ref_href(key, text)
+                                a["href"] = self.get_ref_href(id, text)
                                 a["class"] = "contrast"
                                 a.append(text.ordinal_title)
                             if text is not reference["texts"][-1]:
                                 self.top.create("br")
         else:
-            for key, reference in references:
+            for id, reference in references:
                 with self.element("p"):
-                    self.write_reference_entry(key, reference)
+                    self.write_reference_entry(id, reference)
 
-    def write_reference_entry(self, key, reference):
+    def write_reference_entry(self, id, reference):
         "Write out a single reference entry."
-        with self.element("a", id=self.get_reference_id(key)):
+        with self.element("a", id=self.get_reference_id(id)):
             self.append(" ")  # Avoid problem with non-finished element in HTML.
-
-        # Authors.
-        count = len(reference["authors"])
-        for pos, author in enumerate(reference["authors"]):
-            if pos > 0:
-                if pos == count - 1:
-                    self.append(" & ")
-                else:
-                    self.append(", ")
-            self.append(author)
-        self.append(". ")
-
-        # Original publication year.
-        self.append(reference["year"])
-        self.append(". ")
-
-        # Title and bibliographic data according to publication type.
-        try:
-            method = getattr(self, f"write_reference_entry_{reference['type']}")
-        except AttributeError:
-            raise ValueError(f"unknown reference type {reference['type']}")
-        else:
-            method(reference)
-
+        self.handle_styling_tokens(self.styling.get_record(reference))
         # External link.
         if url := reference.get("url"):
             self.append(" ")
             with self.element("a", href=url):
                 self.append(url)
-
         # Cross-references to other databases.
-        for key, (label, template) in constants.EXTERNAL_LINKS.items():
+        for id, (label, template) in constants.EXTERNAL_LINKS.items():
             try:
-                value = reference[key]
+                value = reference[id]
             except KeyError:
                 pass
             else:
                 self.append(" ")
                 with self.element("a", href=template.format(value=value)):
                     self.append(f"{label}:{value}")
-
-    def write_reference_entry_article(self, reference):
-        "Write title and bibliographic data for reference of type 'article'."
-        self.append(reference["title"].rstrip("."))
-        self.append(".")
-        if journal := reference.get("journal"):
-            self.append(" ")
-            with self.element("em"):
-                self.append(journal)
-        if volume := reference.get("volume"):
-            self.append(" ")
-            with self.element("em"):
-                self.append(volume)
-        if issue := reference.get("number"):
-            self.append(f" ({issue})")
-        if pages := reference.get("pages"):
-            self.append(f', {pages.replace("--", "-")}')
-        self.append(".")
-
-    def write_reference_entry_book(self, reference):
-        "Write title and bibliographic data for reference of type 'book'."
-        with self.element("em"):
-            self.append(reference["title"].rstrip("."))
-            self.append(".")
-        if publisher := reference.get("publisher"):
-            self.append(" ")
-            self.append(publisher)
-        if published := reference.get("published"):
-            published = published.split("-")[0]
-            if published != reference.get("year"):
-                self.append(" ")
-                self.append(published)
-        self.append(".")
-
-    def write_reference_entry_post(self, reference):
-        "Write title and bibliographic data for reference of type 'post'."
-        self.append(reference["title"].rstrip("."))
-        self.append(".")
-        if published := reference.get("published"):
-            self.append(f" {self.tx('published')} {published}")
-        if href := reference.get("href"):
-            with self.element("a", href=href):
-                self.append(href)
-            if accessed := reference.get("accessed"):
-                self.append(f" ({self.tx('accessed')} {accessed})")
-        self.append(".")
 
     def write_index_entries(self):
         "Write the index section entries. Only for book."
@@ -336,19 +266,15 @@ class HtmlMixin:
         pass
 
     def render_reference(self, token):
-        key = token.meta["key"]
-        if reference := self.referenced.get(key):
+        id = token.meta["id"]
+        if reference := self.referenced.get(id):
             with self.element("a") as a:
                 a["href"] = self.get_reference_href(token)
-                a["id"] = self.get_ref_id(key)
+                a["id"] = self.get_ref_id(id)
                 a["class"] = "contrast"
-                a.append(key)
-            if self.reference_title:
-                self.append(": ")
-                with self.element("em"):
-                    self.append(reference["title"])
-        else:  # Just output the key as-is.
-            self.append(key)
+                self.handle_styling_tokens(self.styling.get_citation(reference))
+        else:  # Just output the id as-is.
+            self.append(id)
 
     def render_index(self, token):
         if canonical := token.meta.get("canonical"):
@@ -370,17 +296,17 @@ class HtmlMixin:
         "Href to the footnote definition."
         raise NotImplemented
 
-    def get_ref_id(self, key):
+    def get_ref_id(self, id):
         "Id for the reference in the text."
-        return f"__ref__{self.get_reference_id(key)}"
+        return f"__ref__{self.get_reference_id(id)}"
 
-    def get_ref_href(self, key, text):
+    def get_ref_href(self, id, text):
         "Href to the reference in the text."
         raise NotImplemented
 
-    def get_reference_id(self, key):
+    def get_reference_id(self, id):
         "Id for the reference."
-        return f"__reference__{utils.safe(key)}"
+        return f"__reference__{utils.safe(id)}"
 
     def get_reference_href(self, token):
         "Href to the reference."
@@ -397,3 +323,24 @@ class HtmlMixin:
     def get_indexed_href(self, canonical, text):
         "Href to the indexed term in the text."
         raise NotImplemented
+
+    def handle_styling_tokens(self, tokens):
+        "Output the reference styling tokens. NOTE: different kind of tokens!"
+        in_italic = False
+        in_bold = False
+        for token in tokens:
+            match token:
+                case "__italic__":
+                    if in_italic:
+                        self.pop()
+                    else:
+                        self.push("em")
+                    in_italic = not in_italic
+                case "__bold__":
+                    if in_bold:
+                        self.pop()
+                    else:
+                        self.push("em")
+                    in_bold = not in_bold
+                case _:
+                    self.append(token)
