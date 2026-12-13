@@ -108,10 +108,6 @@ Markdown file `main.md` for a document:
 - `authors`: A list of strings giving the authors of the document or
    document. No default.
 
-- `language`: Default: `sv`.
-
-- `identifier`: A unique identifier for the document.
-
 - `footnotes-location`: One of `document`, `chapter` or `text`
   (default): specifying where footnote definitions will be written.
 
@@ -121,6 +117,17 @@ Markdown file `main.md` for a document:
 - `reference-backlinks`: Boolean `true` or `false` (default): For each
   reference in the references section, write where it was used in the text.
 
+- `paragraph-number`: Boolean `true` or `false` (default): Whether to
+  write the number of each paragraph in the text.
+
+The effect of the following frontmatter entries depends on the output format.
+In any case, the are effective only when provided in the top
+Markdown file `main.md` for a document:
+
+- `language`: Default: `sv`.
+
+- `identifier`: A unique identifier for the document.
+
 - `description`: Description. Default: none.
 
 - `subject`: Subject description, keywords. Default: none.
@@ -128,9 +135,6 @@ Markdown file `main.md` for a document:
 - `publisher`: Publisher. Default: none.
 
 - `rights`: Copyright notice or similar. Default: none.
-
-- `paragraph-number`: Boolean `true` or `false` (default): Whether to
-  write the number of each paragraph in the text.
 
 
 ## Markdown extensions
@@ -158,12 +162,11 @@ is supported. In addition, the following syntax extensions are supported:
   word to be displayed, and `canonical` (optional) is the word to be
   added to the index.
 
-- References to literature using `[@Name 2000]` where `Name 2000` is
+- References to literature using `[@identifier]` where `identifier` is
   the key to the entry in the reference library. The reference library
-  is a directory defined either by the environment variable
-  `REFLIB_DIR` or by the frontmatter entry `reflib` in the `main.md`
-  file. Each reference entry resides in its own Markdown file with frontmatter
-  providing the bibliographic information. (XXX To be documented...)
+  is a directory defined by frontmatter entry `references` in the `main.md`
+  file. All `.bib` (BibTex), `.ris` (RIS) and `.csl` (CSL JSON) format files
+  in that directory are read.
 
 ## Output
 
