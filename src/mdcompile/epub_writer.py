@@ -121,7 +121,8 @@ a.contrast {
 
     def write_references(self):
         "Write the references section."
-        assert self.referenced
+        assert self.reflib is not None
+        assert self.reflib.used_count > 0
         title = self.tx("References")
         if self.text.subtexts:  # Book; references in a separate section.
             self.current_section = epublication.Section(title)
@@ -169,7 +170,7 @@ a.contrast {
         return f"{text.identifier}.xhtml#{self.get_ref_id(id)}"
 
     def get_reference_href(self, token):
-        "Href to the reference."
+        "Href to the reference in the list."
         if self.text.subtexts:
             return f"{self.tx('References')}.xhtml#{self.get_reference_id(token.meta['id'])}"
         else:

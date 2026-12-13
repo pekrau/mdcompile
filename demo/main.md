@@ -11,6 +11,7 @@ exclude:
 - essay.md
 - references
 references: references
+references-backlinks: true
 footnotes-location: chapter
 ---
 > The purpose of writing is to inflate weak ideas.

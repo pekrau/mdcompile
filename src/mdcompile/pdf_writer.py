@@ -205,7 +205,8 @@ class PdfWriter(Writer):
 
     def write_references(self):
         "Write the references section."
-        assert self.referenced
+        assert self.reflib is not None
+        assert self.reflib.used_count > 0
         title = self.tx("References")
         if self.text.subtexts:  # Book; references in separate section.
             self.flowables.append(NotAtTopPageBreak())
@@ -216,94 +217,38 @@ class PdfWriter(Writer):
                 HRFlowable(width="60%", color="lightgrey", spaceBefore=30)
             )
             self.flowables.append(Paragraph(title, style=self.stylesheet["Heading4"]))
-        for name, reference in sorted(self.referenced.items()):
+
+        for reference in self.reflib.used_references():
             self.push("Reference")
-            self.append(f'<a name="{self.get_reference_id(name)}"/>')
-
-            # Authors.
-            count = len(reference["authors"])
-            for pos, author in enumerate(reference["authors"]):
-                if pos > 0:
-                    if pos == count - 1:
-                        self.append(" & ")
-                    else:
-                        self.append(", ")
-                self.append(author)
-            self.append(". ")
-
-            # Original publication year.
-            self.append(reference["year"])
-            self.append(". ")
-
-            # Title and bibliographic data according to publication type.
-            try:
-                method = getattr(self, f"write_reference_{reference['type']}")
-            except AttributeError:
-                raise ValueError(f"unknown reference type {reference['type']}")
-            else:
-                method(reference)
-            self.append(".")
+            self.append(f'<a name="{self.get_reference_id(reference["id"])}"/>')
+            self.handle_styling_tokens(self.reflib.styling.get_record(reference))
 
             # External link.
-            if url := reference.get("url"):
+            if url := reference.get("URL"):  # CSL JSON uses 'URL'!
                 self.append(f' <a href="{url}" underline="1" color="blue">{url}</a>')
 
             # Cross-references to other databases.
             for key, (label, template) in constants.EXTERNAL_LINKS.items():
-                try:
-                    value = reference[key]
-                    text = f"{label}:{value}"
-                    url = template.format(value=value)
-                    self.append(
-                        f' <a href="{url}" underline="1" color="blue">{text}</a>'
-                    )
-                except KeyError:
-                    pass
+                for key in [key, key.upper()]:  # CSL JSON uses 'DOI', 'PMID' and 'ISBN'!
+                    try:
+                        value = reference[key]
+                    except KeyError:
+                        pass
+                    else:
+                        url = template.format(value=value)
+                        self.append(
+                            f' <a href="{url}" underline="1" color="blue">{label}:{value}</a>'
+                        )
+                        break
 
             # Texts in which reference is used.
-            if self.reference_usage:
+            if self.reference_backlinks:
                 for text in reference["texts"]:
                     self.append("<br/>&nbsp;&nbsp;&nbsp;")
                     self.append(
                         f'<a href="#{text.identifier}">{text.ordinal_title}</a>'
                     )
             self.pop()
-
-    def write_reference_article(self, reference):
-        "Write data for reference of type 'article'."
-        self.append(reference["title"].rstrip("."))
-        self.append(".")
-        if journal := reference.get("journal"):
-            self.append(f" <em>{journal}</em>")
-        if volume := reference.get("volume"):
-            self.append(f" <em>{volume}</em>")
-        if issue := reference.get("number"):
-            self.append(f" ({issue})")
-        if pages := reference.get("pages"):
-            self.append(", ")
-            self.append(pages.replace("--", "-"))
-
-    def write_reference_book(self, reference):
-        "Write data for reference of type 'book'."
-        self.append(f"<em>{reference['title'].rstrip('.')}</em>,")
-        if publisher := reference.get("publisher"):
-            self.append(" ")
-            self.append(publisher)
-        if published := reference.get("published"):
-            published = published.split("-")[0]
-            if published != reference.get("year"):
-                self.append(" ")
-                self.append(published)
-
-    def write_reference_post(self, reference):
-        "Write data for reference of type 'post'."
-        self.append(f"{reference['title'].rstrip('.')}.")
-        if published := reference.get("published"):
-            self.append(f" {self.tx('published')} {published}")
-        if href := reference.get("href"):
-            self.append(f' <a href="{href}" underline="1" color="blue">{href}</a>')
-            if accessed := reference.get("accessed"):
-                self.append(f" ({self.tx('accessed')} {accessed})")
 
     def write_index(self):
         "Write the index section. Only for book."
@@ -369,9 +314,7 @@ class PdfWriter(Writer):
         if fn := self.current_footnote:
             if not fn.get("started"):
                 self.append(f'<a name="{self.get_footnote_id(token)}"/>')
-                self.append(
-                    f'<a href="{self.get_footnote_href(token)}" underline="1" color="black"><strong>{fn["ref"].meta["number"]}.</strong></a> '
-                )
+                self.append(f'<strong>{token.meta["number"]}.</strong> ')
 
         # Prepend paragraph number.
         if self.paragraph_number is not None:
@@ -502,15 +445,15 @@ class PdfWriter(Writer):
         pass
 
     def render_reference(self, token):
-        key = token.meta["key"]
-        if reference := self.referenced.get(key):
+        id = token.meta["id"]
+        if reference := self.reflib.get(id):
             self.append(
-                f'<a href="{self.get_reference_href(token)}" underline="1" color="black">{key}</a>'
+                f'<a href="{self.get_reference_href(token)}" underline="1" color="black">'
             )
-            if self.reference_title:
-                self.append(f": <em>{reference['title']}</em>")
-        else:
-            self.append(key)
+            self.handle_styling_tokens(self.reflib.styling.get_citation(reference))
+            self.append("</a>")
+        else:  # Just output the id as-is.
+            self.append(f"[{id}]")
 
     def render_index(self, token):
         if canonical := token.meta.get("canonical"):
@@ -566,21 +509,21 @@ class PdfWriter(Writer):
         "Href to the footnote definition."
         return f"#{self.get_footnote_id(token)}"
 
-    def get_ref_id(self, key):
+    def get_ref_id(self, id):
         "Id for the reference in the text."
-        return f"__ref__{self.get_reference_id(key)}"
+        return f"__ref__{self.get_reference_id(id)}"
 
-    def get_ref_href(self, key, text):
+    def get_ref_href(self, id, text):
         "Href to the reference in the text."
-        return f"#{self.get_ref_id(key)}"
+        return f"#{self.get_ref_id(id)}"
 
-    def get_reference_id(self, key):
+    def get_reference_id(self, id):
         "Id for the reference."
-        return f"__reference__{utils.safe(key)}"
+        return f"__reference__{utils.safe(id)}"
 
     def get_reference_href(self, token):
         "Href to the reference."
-        return f"#{self.get_reference_id(token.meta['key'])}"
+        return f"#{self.get_reference_id(token.meta['id'])}"
 
     def get_index_id(self, canonical):
         "Id for the index entry."
@@ -593,6 +536,27 @@ class PdfWriter(Writer):
     def get_indexed_href(self, canonical, text):
         "Href to the indexed term in the text."
         return f"#{self.get_indexed_id(canonical)}"
+
+    def handle_styling_tokens(self, tokens):
+        "Output the reference styling tokens. NOTE: different kind of tokens!"
+        in_italic = False
+        in_bold = False
+        for token in tokens:
+            match token:
+                case "__italic__":
+                    if in_italic:
+                        self.append("</em>")
+                    else:
+                        self.append("<em>")
+                    in_italic = not in_italic
+                case "__bold__":
+                    if in_bold:
+                        self.append("</strong>")
+                    else:
+                        self.append("<strong>")
+                    in_bold = not in_bold
+                case _:
+                    self.append(token)
 
 
 class TocDocTemplate(SimpleDocTemplate):

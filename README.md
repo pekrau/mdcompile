@@ -118,14 +118,14 @@ Markdown file `main.md` for a document:
 - `reference-title`: Boolean `true` or `false` (default): Whether to
   write the title of a reference when given in the text.
 
-- `reference-usage`: Boolean `true` or `false` (default): Whether to
-  write the references section where a reference was used in the text.
+- `reference-backlinks`: Boolean `true` or `false` (default): For each
+  reference in the references section, write where it was used in the text.
 
 - `paragraph-number`: Boolean `true` or `false` (default): Whether to
   write the number of each paragraph in the text.
 
-- `reflib`: The path to the references library directory. Default:
-  environment variable `REFLIB_DIR`.
+- `references`: The path to the directory containing the bibliographic
+  data files for the references. Default: none.
 
 - `description`: Description. Default: none.
 

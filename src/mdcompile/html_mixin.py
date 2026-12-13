@@ -80,48 +80,53 @@ class HtmlMixin:
 
     def write_references_entries(self):
         "Write out the references entries."
-        assert self.referenced
-        references = sorted(self.referenced.items())
-        if self.reference_usage:
-            for id, reference in references:
+        assert self.reflib is not None
+        assert self.reflib.used_count > 0
+        references = self.reflib.used_references()
+        if self.reference_backlinks:
+            for reference in references:
                 # Equivalent to <p> element in display, apparently.
                 with self.element("dl"):
                     with self.element("dt"):
-                        self.write_reference_entry(id, reference)
+                        self.write_reference_entry(reference)
                     # Texts in which reference is used.
                     with self.element("dd"):
                         for text in reference["texts"]:
                             with self.element("a") as a:
-                                a["href"] = self.get_ref_href(id, text)
+                                a["href"] = self.get_ref_href(reference["id"], text)
                                 a["class"] = "contrast"
                                 a.append(text.ordinal_title)
                             if text is not reference["texts"][-1]:
                                 self.top.create("br")
         else:
-            for id, reference in references:
+            for reference in references:
                 with self.element("p"):
-                    self.write_reference_entry(id, reference)
+                    self.write_reference_entry(reference)
 
-    def write_reference_entry(self, id, reference):
+    def write_reference_entry(self, reference):
         "Write out a single reference entry."
-        with self.element("a", id=self.get_reference_id(id)):
+        with self.element("a", id=self.get_reference_id(reference["id"])):
             self.append(" ")  # Avoid problem with non-finished element in HTML.
-        self.handle_styling_tokens(self.styling.get_record(reference))
+        self.handle_styling_tokens(self.reflib.styling.get_record(reference))
+
         # External link.
-        if url := reference.get("url"):
+        if url := reference.get("URL"):  # CSL JSON uses 'URL'!
             self.append(" ")
             with self.element("a", href=url):
                 self.append(url)
+
         # Cross-references to other databases.
-        for id, (label, template) in constants.EXTERNAL_LINKS.items():
-            try:
-                value = reference[id]
-            except KeyError:
-                pass
-            else:
-                self.append(" ")
-                with self.element("a", href=template.format(value=value)):
-                    self.append(f"{label}:{value}")
+        for key, (label, template) in constants.EXTERNAL_LINKS.items():
+            for key in [key, key.upper()]:  # CSL JSON uses 'DOI', 'PMID' and 'ISBN'!
+                try:
+                    value = reference[key]
+                except KeyError:
+                    pass
+                else:
+                    self.append(" ")
+                    with self.element("a", href=template.format(value=value)):
+                        self.append(f"{label}:{value}")
+                    break
 
     def write_index_entries(self):
         "Write the index section entries. Only for book."
@@ -155,12 +160,19 @@ class HtmlMixin:
         self.pop()
 
     def render_paragraph_open(self, token):
-        if not token.hidden:  # Tight list: do not output paragraph for it.
+        # Tight list: do not output paragraph for it.
+        if not token.hidden:
             self.push("p")
-        # Footnote number, if first paragraph in footnote definition.
-        if number := token.meta.get("number"):
-            with self.element("strong", id=self.get_footnote_id(token)):
-                self.append(f"{number}. ")
+
+        # Output number for footnote definition.
+        if fn := self.current_footnote:
+            if not fn.get("started"):
+                with self.element("a", id=self.get_footnote_id(token)):
+                    self.append(" ")  # Avoid problem with non-finished element in HTML.
+                with self.element("strong"):
+                    self.append(f'{token.meta["number"]}.')
+                self.append(" ")
+
         # Paragraph number.
         if self.paragraph_number is not None:
             self.paragraph_number += 1
@@ -171,6 +183,8 @@ class HtmlMixin:
     def render_paragraph_close(self, token):
         if not token.hidden:  # Tight list: paragraph not output for it.
             self.pop()
+        if fn := self.current_footnote:
+            fn["started"] = True  # This is cleaned up in 'Writer.write_footnotes'.
 
     def render_text(self, token):
         self.append(token.content)
@@ -267,26 +281,28 @@ class HtmlMixin:
 
     def render_reference(self, token):
         id = token.meta["id"]
-        if reference := self.referenced.get(id):
+        if reference := self.reflib.get(id):
             with self.element("a") as a:
                 a["href"] = self.get_reference_href(token)
                 a["id"] = self.get_ref_id(id)
                 a["class"] = "contrast"
-                self.handle_styling_tokens(self.styling.get_citation(reference))
+                self.handle_styling_tokens(self.reflib.styling.get_citation(reference))
         else:  # Just output the id as-is.
-            self.append(id)
+            self.append(f"[{id}]")
 
     def render_index(self, token):
-        if canonical := token.meta.get("canonical"):
+        try:
+            canonical = token.meta["canonical"]
+        except KeyError:
+            # No index, since it is an essay.
+            self.append(token.content)
+        else:
             # There is an index, since it is a book.
             with self.element("a") as a:
                 a["href"] = self.get_index_href(canonical)
                 a["id"] = self.get_indexed_id(canonical)
                 a["class"] = "contrast"
                 a.append(token.content)
-        else:
-            # No index, since it is an essay.
-            self.append(token.content)
 
     def get_footnote_id(self, token):
         "Id for the footnote definition."
@@ -340,7 +356,7 @@ class HtmlMixin:
                     if in_bold:
                         self.pop()
                     else:
-                        self.push("em")
+                        self.push("strong")
                     in_bold = not in_bold
                 case _:
                     self.append(token)

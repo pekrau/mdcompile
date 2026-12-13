@@ -167,7 +167,7 @@ wheels = [
 
 [[package]]
 name = "icecream"
-version = "2.3.0"
+version = "2.3.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "asttokens" },
@@ -175,9 +175,9 @@ dependencies = [
     { name = "executing" },
     { name = "pygments" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/c1/6e/a2a226befec184650ae6fcffac1a9a15cc51d26bba0bc302084a272fb716/icecream-2.3.0.tar.gz", hash = "sha256:5fc512b2c8b858e9b2daf32fada338f1f0c2615db8a2e39fd71c633a0dc6c907", size = 23104, upload-time = "2026-11-29T08:54:15.496Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/0b/7d/0639b67020deae2db16206d9468e99cf3fb368c848dadcd5c85dcd3ff6c5/icecream-2.3.1.tar.gz", hash = "sha256:a727d0972775510b216da6cc314d100411690a85b73884fd13a66eaaa1ed690d", size = 23523, upload-time = "2026-12-13T13:31:38.187Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/4a/7c/7e7b329faf709198c80fd0c37bd6ae7a8468a40cc0856d04143bcacb2591/icecream-2.3.0-py3-none-any.whl", hash = "sha256:90c8fc7554d9de0bec3f21730bc5704819f0b45fb6ec43099b885069b9ad90b9", size = 11323, upload-time = "2026-11-29T08:54:14.258Z" },
+    { url = "https://files.pythonhosted.org/packages/51/d8/d6e754be815b782a769bc922e52e682b938199a4ebddda21a633193969da/icecream-2.3.1-py3-none-any.whl", hash = "sha256:83965dafff9723cf82a77ec599f0f8f0b0da87bdb22c3823fc10cdbcebdfe585", size = 11470, upload-time = "2026-12-13T13:31:37.084Z" },
 ]
 
 [[package]]
@@ -321,7 +321,7 @@ plugins = [
 
 [[package]]
 name = "mdcompile"
-version = "0.11.4"
+version = "0.11.5"
 source = { editable = "." }
 dependencies = [
     { name = "click" },
@@ -340,12 +340,12 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "click", specifier = ">=8.1.0" },
+    { name = "click", specifier = ">=8.5.1" },
     { name = "epublication", specifier = ">=0.6.2" },
     { name = "markdown-it-py", extras = ["plugins"], specifier = ">=4.3.0" },
     { name = "python-docx", specifier = ">=1.2.0" },
     { name = "pyyaml", specifier = ">=6.0.4" },
-    { name = "referenceshandler", specifier = ">=0.1.0" },
+    { name = "referenceshandler", specifier = ">=0.3.3" },
     { name = "reportlab", specifier = ">=5.1.3" },
 ]
 
@@ -375,11 +375,11 @@ wheels = [
 
 [[package]]
 name = "minixml"
-version = "0.9.3"
+version = "0.9.4"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/85/50/0efd9f72cf1fa9813ef34b6571c0bef31295b5fc81334d19ea3f28754d16/minixml-0.9.3.tar.gz", hash = "sha256:28335036225b4800b302d515e8b30cea30eb21f8a28aebdb1cd32da45c9bdc06", size = 8862, upload-time = "2026-12-07T16:21:34.418Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/81/c5/987923bd937937803e38275472a1f0242752f6152bb8bf3803f98e4a1cba/minixml-0.9.4.tar.gz", hash = "sha256:0aaa000066f46a9596c3492ad9811a7a1b146579da999b223324f0ba4d93c29e", size = 8887, upload-time = "2026-12-12T16:04:32.891Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/15/48/b2d788efc8e6a1a5d4c7147c5546637d6baf3467979277b23fc10eaea84d/minixml-0.9.3-py3-none-any.whl", hash = "sha256:9daff21b27c05f6d57b286d4f8256e1e19403d0e7bf96497a70fba09f65d0217", size = 9690, upload-time = "2026-12-07T16:21:33.607Z" },
+    { url = "https://files.pythonhosted.org/packages/fc/5c/49e1177e1b0185d22f6e06197443f0d26a5e86d58ccd29c7859e8c6cc664/minixml-0.9.4-py3-none-any.whl", hash = "sha256:2daaca1c706c708c6bc672f43cf2f6ff29ace15d8707e0b7477e345b15be097e", size = 9718, upload-time = "2026-12-12T16:04:31.798Z" },
 ]
 
 [[package]]
@@ -509,16 +509,17 @@ wheels = [
 
 [[package]]
 name = "referenceshandler"
-version = "0.2.0"
+version = "0.3.3"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "bibtexparser" },
     { name = "jsonpatch" },
     { name = "jsonschema" },
+    { name = "minixml" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/d2/74/3b5bb6409e6a203339c00a86cc365ea356f13e438a23e20a490b4e51a30d/referenceshandler-0.2.0.tar.gz", hash = "sha256:2e25d3eb128d859ae3d62352b23c7c52f242fb85bfdc562afdf58dd8bf1707e6", size = 9965, upload-time = "2026-12-11T16:43:25.718Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/1b/af/bb9cb24436f4a790eca673ae9b20fda3bbb6e244f51422470b06dac922c2/referenceshandler-0.3.3.tar.gz", hash = "sha256:b92010f8621cd831449492a71b2319735cb4366f8657818da0fc8c65ca4524b1", size = 10501, upload-time = "2026-12-13T14:15:31.964Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d1/bc/fa4b64f6aae24fe7a1264cbe195455bfc6c3e5ed1af50874688b3e63cd72/referenceshandler-0.2.0-py3-none-any.whl", hash = "sha256:695fa7366dbf5ce796af2b23762a8c6f8c04513f6f11f2422d1e9c1cc2de3b13", size = 13941, upload-time = "2026-12-11T16:43:24.24Z" },
+    { url = "https://files.pythonhosted.org/packages/a1/0d/ca43ec99c405d43bc9173d9e7f50fbdd324358298f3c35a2c5c6fa5f983a/referenceshandler-0.3.3-py3-none-any.whl", hash = "sha256:a96824b3256ce7a352aab49ed975c175c1a9e1e4c6f55c4d2383a5d125b313b0", size = 13156, upload-time = "2026-12-13T14:15:31.002Z" },
 ]
 
 [[package]]

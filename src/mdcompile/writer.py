@@ -8,10 +8,9 @@ from . import constants
 class Writer:
     "Abstract writer of book from compiled Markdown."
 
-    def __init__(self, text, referenced, styling, indexed):
+    def __init__(self, text, reflib, indexed):
         self.text = text
-        self.referenced = referenced
-        self.styling = styling
+        self.reflib = reflib
         self.indexed = indexed
 
         # Get output parameters from text frontmatter.
@@ -24,17 +23,17 @@ class Writer:
         else:
             self.paragraph_number = None  # No paragraph number.
 
-        # Book: Footnotes location and whether to keep track of reference usage.
+        # Book: Footnotes location and whether to write reference backlinks.
         if self.text.subtexts:
             self.footnotes_location = fm.get(
                 "footnotes-location", constants.FOOTNOTES_TEXT
             )
-            self.reference_usage = fm.get("reference-usage", False)
+            self.reference_backlinks = fm.get("reference-backlinks", False)
 
-        # Essay: Footnotes location is always 'text', and don't care reference usage.
+        # Essay: Footnotes location is always 'text', and skip reference backlinks.
         else:
             self.footnotes_location = constants.FOOTNOTES_TEXT
-            self.reference_usage = False
+            self.reference_backlinks = False
 
         # Term translator.
         self.tx = Tx(self.text.language)
@@ -52,14 +51,14 @@ class Writer:
                 self.write_text(text)
                 self.write_footnotes_chapter(text)
             self.write_footnotes_book()
-            if self.referenced:
+            if self.reflib is not None and self.reflib.used_count > 0:
                 self.write_references()
             if self.indexed:
                 self.write_index()
 
         else:  # There are no subtexts; an essay.
             self.write_title_page()
-            if self.referenced:
+            if self.reflib is not None and self.reflib.used_count > 0:
                 self.write_references()
             # No index for essay.
 
@@ -132,7 +131,7 @@ class Writer:
             self.current_footnote = footnote
             for token in footnote["tokens"]:
                 self.render(token)
-            # Clean up after DOCX and PDF.
+            # Clean up marker for footnote definition.
             try:
                 del self.current_footnote["started"]
             except KeyError:

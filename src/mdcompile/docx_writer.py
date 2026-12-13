@@ -197,7 +197,7 @@ class DocxWriter(Writer):
         # Write TOC entries for book footnotes, references and index, if any such.
         if self.text.footnotes and self.footnotes_location == constants.FOOTNOTES_BOOK:
             self.doc.add_paragraph(self.tx("Footnotes"), style="Body Text")
-        if self.referenced:
+        if self.reflib is not None and self.reflib.used_count > 0:
             self.doc.add_paragraph(self.tx("References"), style="Body Text")
         if self.indexed:
             self.doc.add_paragraph(self.tx("Index"), style="Body Text")
@@ -251,7 +251,8 @@ class DocxWriter(Writer):
 
     def write_references(self):
         "Write the references section."
-        assert self.referenced
+        assert self.reflib is not None
+        assert self.reflib.used_count > 0
         if self.text.subtexts:  # Book; references in separate section.
             self.doc.add_page_break()
             paragraph = self.doc.add_paragraph(style="Title 1")
@@ -259,32 +260,10 @@ class DocxWriter(Writer):
             self.render_hr(None, space_before=40)
             paragraph = self.doc.add_paragraph(style="Title 4")
         paragraph.add_run(self.tx("References"))
-        for name, reference in sorted(self.referenced.items()):
+
+        for reference in self.reflib.used_references():
             paragraph = self.doc.add_paragraph()
-
-            # Authors.
-            count = len(reference["authors"])
-            for pos, author in enumerate(reference["authors"]):
-                if pos > 0:
-                    if pos == count - 1:
-                        paragraph.add_run(" & ")
-                    else:
-                        paragraph.add_run(", ")
-                paragraph.add_run(author)
-            paragraph.add_run(". ")
-
-            # Original publication year.
-            paragraph.add_run(f"{reference['year']}.")
-
-            # Title and bibliographic data according to publication type.
-            try:
-                method = getattr(self, f"write_reference_{reference['type']}")
-            except AttributeError:
-                raise ValueError(f"unknown reference type {reference['type']}")
-            else:
-                method(paragraph, reference)
-            paragraph.add_run(".")
-
+            self.handle_styling_tokens(paragraph, self.reflib.styling.get_record(reference))
             # External link.
             if url := reference.get("url"):
                 paragraph.add_run(" ")
@@ -292,55 +271,22 @@ class DocxWriter(Writer):
 
             # Cross-references to other databases.
             for key, (label, template) in constants.EXTERNAL_LINKS.items():
-                try:
-                    value = reference[key]
-                    url = template.format(value=value)
-                    paragraph.add_run(" ")
-                    self.add_hyperlink(paragraph, url, f"{label}:{value}")
-                except KeyError:
-                    pass
+                for key in [key, key.upper()]:  # CSL JSON uses 'DOI', 'PMID' and 'ISBN'!
+                    try:
+                        value = reference[key]
+                    except KeyError:
+                        pass
+                    else:
+                        url = template.format(value=value)
+                        paragraph.add_run(" ")
+                        self.add_hyperlink(paragraph, url, f"{label}:{value}")
+                        break
 
             # Texts in which reference is used.
-            if self.reference_usage:
+            if self.reference_backlinks:
                 for text in reference["texts"]:
                     paragraph.add_run("\n   ")
                     paragraph.add_run(text.ordinal_title)
-
-    def write_reference_article(self, paragraph, reference):
-        paragraph.add_run(reference["title"].rstrip("."))
-        paragraph.add_run(".")
-        if journal := reference.get("journal"):
-            paragraph.add_run(" ")
-            paragraph.add_run(journal).font.italic = True
-        if volume := reference.get("volume"):
-            paragraph.add_run(" ")
-            paragraph.add_run(volume).font.italic = True
-        if issue := reference.get("number"):
-            paragraph.add_run(f" ({issue})")
-        if pages := reference.get("pages"):
-            paragraph.add_run(", ")
-            paragraph.add_run(pages.replace("--", "-"))
-
-    def write_reference_book(self, paragraph, reference):
-        paragraph.add_run(reference["title"].rstrip(".")).font.italic = True
-        paragraph.add_run(".")
-        if publisher := reference.get("publisher"):
-            paragraph.add_run(" ")
-            paragraph.add_run(publisher)
-        if published := reference.get("published"):
-            published = published.split("-")[0]
-            if published != reference.get("year"):
-                paragraph.add_run(" ")
-                paragraph.add_run(published)
-
-    def write_reference_post(self, paragraph, reference):
-        "Write reference which is a URL to a website."
-        paragraph.add_run(reference["title"].rstrip(".")).font.italic = True
-        if href := reference.get("href"):
-            paragraph.add_run(". ")
-            self.add_hyperlink(paragraph, href, href)
-            if accessed := reference.get("accessed"):
-                paragraph.add_run(f" ({self.tx('accessed')} {accessed})")
 
     def write_index(self):
         "Write the index section. Only for book."
@@ -377,16 +323,16 @@ class DocxWriter(Writer):
     def render_paragraph_open(self, token):
         self.current_paragraph = self.doc.add_paragraph()
 
-        # When part of a footnote.
+        # When part of a footnote definition.
         if fn := self.current_footnote:
             self.current_paragraph.paragraph_format.left_indent = docx.shared.Pt(15)
             self.current_paragraph.paragraph_format.first_line_indent = docx.shared.Pt(
                 -15
             )
             if not fn.get("started"):
-                run = self.current_paragraph.add_run(f"{fn['ref'].meta['number']}. ")
+                run = self.current_paragraph.add_run(f"{token.meta['number']}.")
                 run.font.bold = True
-                fn["started"] = True  # This is cleaned up in 'Writer.write_footnotes'.
+                self.current_paragraph.add_run(" ")
 
         # Handle list special case.
         if self.list_stack:
@@ -420,7 +366,8 @@ class DocxWriter(Writer):
             run.font.highlight_color = WD_COLOR_INDEX.YELLOW
 
     def render_paragraph_close(self, token):
-        pass
+        if fn := self.current_footnote:
+            fn["started"] = True  # This is cleaned up in 'Writer.write_footnotes'.
 
     def render_text(self, token):
         run = self.current_paragraph.add_run(token.content)
@@ -525,15 +472,11 @@ class DocxWriter(Writer):
         pass
 
     def render_reference(self, token):
-        key = token.meta["key"]
-        run = self.current_paragraph.add_run(key)
-        if reference := self.referenced.get(key):
-            if self.reference_title:
-                self.current_paragraph.add_run(": ")
-                run = self.current_paragraph.add_run(reference["title"])
-                run.font.italic = True
-        else:  # # Just output the key as-is.
-            pass
+        id = token.meta["id"]
+        if reference := self.reflib.get(id):
+            self.handle_styling_tokens(self.current_paragraph, self.reflib.styling.get_citation(reference))
+        else:  # Just output the id as-is.
+            self.append(f"[{id}]")
 
     def render_index(self, token):
         run = self.current_paragraph.add_run(token.content)
@@ -559,3 +502,20 @@ class DocxWriter(Writer):
         paragraph._p.insert(len(paragraph.runs) + 2, hyperlink)
         run.font.color.rgb = docx.shared.RGBColor(65, 105, 225)
         run.font.underline = True
+
+    def handle_styling_tokens(self, paragraph, tokens):
+        "Output the reference styling tokens. NOTE: different kind of tokens!"
+        in_italic = False
+        in_bold = False
+        for token in tokens:
+            match token:
+                case "__italic__":
+                    in_italic = not in_italic
+                case "__bold__":
+                    in_bold = not in_bold
+                case _:
+                    run = paragraph.add_run(token)
+                    if in_italic:
+                        run.italic = True
+                    if in_bold:
+                        run.bold = True

@@ -61,7 +61,7 @@ class HtmlWriter(HtmlMixin, Writer):
                         a["href"] = "#__footnotes__"
                         a["class"] = "contrast"
                         a.append(self.tx("Footnotes"))
-            if self.referenced:
+            if self.reflib is not None and self.reflib.used_count > 0:
                 with self.element("li"):
                     with self.element("a") as a:
                         a["href"] = "#__references__"
@@ -128,7 +128,8 @@ class HtmlWriter(HtmlMixin, Writer):
 
     def write_references(self):
         "Write the references section."
-        assert self.referenced
+        assert self.reflib is not None
+        assert self.reflib.used_count > 0
         title = self.tx("References")
         if self.text.subtexts:  # Book; references in a separate section.
             self.write_spacing(6)

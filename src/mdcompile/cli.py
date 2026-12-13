@@ -91,14 +91,15 @@ def cli(inputpath, outputpath, docx, pdf, epub, html, all):
         path = main.frontmatter["references"]
         path = main.filepath.parent.joinpath(path)
     except KeyError:
-        reflib = {}
+        reflib = None
+        click.echo(click.style("No 'references' defined.", fg="bright_red"))
     else:
-        reflib = Library()
+        reflib = Library(styling=DefaultStyling())
         if path.is_dir():
-            # XXX patch files need to be used in conjunction with parent file.
+            # XXX patch files need to be appliedin conjunction with parent file.
             for child in path.iterdir():
                 reflib.read(child)
-    click.echo(f"{len(reflib)} references read from '{path}' in {timer}.")
+        click.echo(f"{len(reflib)} references read from '{path}' in {timer}.")
 
     timer = Timer()
     compiler = Compiler(reflib)
@@ -117,47 +118,43 @@ def cli(inputpath, outputpath, docx, pdf, epub, html, all):
     else:
         click.echo(f"Preprocessed Markdown files in {timer}.")
 
-    if compiler.reflib:
-        click.echo(f"{len(compiler.referenced)} references used.")
+    if reflib is not None:
+        click.echo(f"{len(reflib.used_ids())} references used.")
         if compiler.unresolved_references:
             click.echo(click.style("Unresolved references:", fg="bright_red"), nl=False)
             click.echo(f" {', '.join(sorted(compiler.unresolved_references))}")
-    else:
-        click.echo(click.style("No 'reflib' defined.", fg="bright_red"), nl=False)
-        click.echo(" No references resolved.")
 
     if len(main) == 1:
         click.echo("No index generated for a single Markdown file.")
     else:
         click.echo(f"{len(compiler.indexed)} terms indexed.")
 
-    styling = DefaultStyling()
     any_output = False
 
     if docx:
         timer = Timer()
-        writer = DocxWriter(main, compiler.referenced, styling, compiler.indexed)
+        writer = DocxWriter(main, reflib, compiler.indexed)
         filepath = writer.write(outputpath)
         click.echo(f"Wrote '{filepath}' in {timer}.")
         any_output = True
 
     if pdf:
         timer = Timer()
-        writer = PdfWriter(main, compiler.referenced, styling, compiler.indexed)
+        writer = PdfWriter(main, reflib, compiler.indexed)
         filepath = writer.write(outputpath)
         click.echo(f"Wrote '{filepath}' in {timer}.")
         any_output = True
 
     if epub:
         timer = Timer()
-        writer = EpubWriter(main, compiler.referenced, styling, compiler.indexed)
+        writer = EpubWriter(main, reflib, compiler.indexed)
         filepath = writer.write(outputpath)
         click.echo(f"Wrote '{filepath}' in {timer}.")
         any_output = True
 
     if html:
         timer = Timer()
-        writer = HtmlWriter(main, compiler.referenced, styling, compiler.indexed)
+        writer = HtmlWriter(main, reflib, compiler.indexed)
         filepath = writer.write(outputpath)
         click.echo(f"Wrote '{filepath}' in {timer}.")
         any_output = True

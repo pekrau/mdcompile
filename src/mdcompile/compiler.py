@@ -29,7 +29,7 @@ class Compiler:
             .use(index_plugin)
             .use(reference_plugin)
         )
-        self.reflib = reflib or {}
+        self.reflib = reflib
 
     def parse(self, main: text.Text):
         # For all texts in main, parse the Markdown text into tokens.
@@ -62,7 +62,6 @@ class Compiler:
         else:
             footnotes_location = constants.FOOTNOTES_TEXT
 
-        self.referenced = {}  # Key: id; value: reference dict.
         self.unresolved_references = set()
         self.indexed = {}  # Key: canonical; value: set of texts.
 
@@ -81,16 +80,16 @@ class Compiler:
 
                     case "reference":
                         id = token.meta["id"]
-                        try:
-                            reference = self.reflib[id]
-                        except KeyError:
+                        if self.reflib is None:
                             self.unresolved_references.add(id)
                         else:
                             try:
-                                self.referenced[id]["texts"].append(text)
+                                reference = self.reflib[id]
                             except KeyError:
-                                self.referenced[id] = reference
-                                reference["texts"] = [text]
+                                self.unresolved_references.add(id)
+                            else:
+                                self.reflib.set_used(id)
+                                reference.setdefault("texts", []).append(text)
 
                     case "index":
                         if self.main.subtexts:  # A book: store indexed terms.
