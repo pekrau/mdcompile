@@ -115,17 +115,11 @@ Markdown file `main.md` for a document:
 - `footnotes-location`: One of `document`, `chapter` or `text`
   (default): specifying where footnote definitions will be written.
 
-- `reference-title`: Boolean `true` or `false` (default): Whether to
-  write the title of a reference when given in the text.
+- `references`: The path to the directory containing the bibliographic
+  data files for the references. Default: none.
 
 - `reference-backlinks`: Boolean `true` or `false` (default): For each
   reference in the references section, write where it was used in the text.
-
-- `paragraph-number`: Boolean `true` or `false` (default): Whether to
-  write the number of each paragraph in the text.
-
-- `references`: The path to the directory containing the bibliographic
-  data files for the references. Default: none.
 
 - `description`: Description. Default: none.
 
@@ -134,6 +128,9 @@ Markdown file `main.md` for a document:
 - `publisher`: Publisher. Default: none.
 
 - `rights`: Copyright notice or similar. Default: none.
+
+- `paragraph-number`: Boolean `true` or `false` (default): Whether to
+  write the number of each paragraph in the text.
 
 
 ## Markdown extensions
