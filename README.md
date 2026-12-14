@@ -112,7 +112,11 @@ Markdown file `main.md` for a document:
   (default): specifying where footnote definitions will be written.
 
 - `references`: The path to the directory containing the bibliographic
-  data files for the references. Default: none.
+  data files for the references. Default: none.  All `.bib` (BibTex),
+  `.ris` (RIS) and `.csl` (CSL JSON) format files in that directory
+  are read and its entries are read into the reference library, and
+  are available for referencing (see Markdown extensions) in the
+  texts.
 
 - `reference-backlinks`: Boolean `true` or `false` (default): For each
   reference in the references section, write where it was used in the text.
@@ -159,14 +163,12 @@ is supported. In addition, the following syntax extensions are supported:
   See [Markdown-it-py docs](https://markdown-it-py.readthedocs.io/en/latest/using.html#typographic-components)
 
 - Indexing of terms using `[#term|canonical]`, where `term` is the
-  word to be displayed, and `canonical` (optional) is the word to be
-  added to the index.
+  word to be displayed, and `canonical` is the word to be added to the
+  index. The shorter form `[#term]` can be used when the canonical
+  term is the same as the displayed.
 
 - References to literature using `[@identifier]` where `identifier` is
-  the key to the entry in the reference library. The reference library
-  is a directory defined by frontmatter entry `references` in the `main.md`
-  file. All `.bib` (BibTex), `.ris` (RIS) and `.csl` (CSL JSON) format files
-  in that directory are read.
+  the key to the entry in the reference library. See `references` above.
 
 ## Output
 

@@ -13,7 +13,7 @@ references: references
 >
 > Calvin & Hobbes
 
-Some profound thoughts, referring to to [@Darwin 1859], and a dummy [@Dummy 2000].
+Some profound thoughts, referring to to [@Darwin2013-cv].
 
 Making a statement about a fact.[^fact]
 

@@ -96,6 +96,7 @@ def cli(inputpath, outputpath, docx, pdf, epub, html, all):
     else:
         reflib = Library(styling=DefaultStyling())
         if path.is_dir():
+            # XXX Be selective in which files to read.
             # XXX patch files need to be appliedin conjunction with parent file.
             for child in path.iterdir():
                 reflib.read(child)
