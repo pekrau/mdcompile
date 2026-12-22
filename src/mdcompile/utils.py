@@ -1,12 +1,16 @@
 "Various utilities."
 
 import datetime as dt
+import importlib.metadata
 import string
 import time
 import unicodedata
 
 SAFE_CHARACTERS = set(string.ascii_letters + string.digits + "-_")  # Blank is not safe.
 
+
+def get_version():
+    return importlib.metadata.version("mdcompile")
 
 def safe(s, casefold=True):
     "Make string safe: convert to ASCII and replace non-safe characters with '-'."

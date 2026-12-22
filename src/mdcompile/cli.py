@@ -2,10 +2,12 @@
 handling chapter and section hierarchy, indexed terms and references.
 """
 
-# # For debugging.
-import icecream
-
-icecream.install()
+# For debugging.
+try:
+    import icecream
+    icecream.install()
+except ModuleNotFoundError:
+    pass
 
 import pathlib
 
@@ -15,7 +17,6 @@ from reflib.styling import DefaultStyling
 
 from . import constants
 from . import utils
-from . import __version__
 from .compiler import Compiler
 from .docx_writer import DocxWriter
 from .pdf_writer import PdfWriter
@@ -50,7 +51,7 @@ def cli(inputpath, outputpath, docx, pdf, epub, html, all):
     """
 
     total_timer = utils.Timer()
-    click.echo(f"mdcompile {__version__}")
+    click.echo(f'mdcompile {utils.get_version()}')
 
     if not inputpath:
         raise click.UsageError("no INPUTPATH given")

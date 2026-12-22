@@ -2,7 +2,6 @@
 
 import epublication
 
-from . import __version__
 from . import constants
 from . import utils
 from .html_mixin import HtmlMixin
@@ -53,7 +52,7 @@ a.contrast {
             self.text.identifier,
             language=self.text.language,
             creators=self.text.authors,
-            contributors=[f"mdcompile {__version__}"],
+            contributors=[f"mdcompile {utils.get_version()}"],
             type="book" if self.text.subtexts else "essay",
             description=self.text.frontmatter.get("description"),
             subject=self.text.frontmatter.get("subject"),
