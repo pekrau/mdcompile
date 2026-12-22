@@ -8,13 +8,13 @@ import icecream
 icecream.install()
 
 import pathlib
-import time
 
 import click
-from referenceshandler.library import Library
-from referenceshandler.styling import DefaultStyling
+from reflib.library import Library
+from reflib.styling import DefaultStyling
 
 from . import constants
+from . import utils
 from . import __version__
 from .compiler import Compiler
 from .docx_writer import DocxWriter
@@ -49,7 +49,7 @@ def cli(inputpath, outputpath, docx, pdf, epub, html, all):
     indexed terms and references.
     """
 
-    total_timer = Timer()
+    total_timer = utils.Timer()
     click.echo(f"mdcompile {__version__}")
 
     if not inputpath:
@@ -78,14 +78,14 @@ def cli(inputpath, outputpath, docx, pdf, epub, html, all):
     if all:
         docx = pdf = epub = html = True
 
-    timer = Timer()
+    timer = utils.Timer()
     if inputpath.is_dir():
         main = read_texts(inputpath)
     else:
         main = Text(inputpath)
     click.echo(f"{len(main)} Markdown files read in {timer}.")
 
-    timer = Timer()
+    timer = utils.Timer()
     # Read the references library.
     try:
         path = main.frontmatter["references"]
@@ -96,13 +96,12 @@ def cli(inputpath, outputpath, docx, pdf, epub, html, all):
     else:
         reflib = Library(styling=DefaultStyling())
         if path.is_dir():
-            # XXX Be selective in which files to read.
-            # XXX patch files need to be appliedin conjunction with parent file.
-            for child in path.iterdir():
-                reflib.read(child)
+            reflib.read_directory(path)
+        else:
+            reflib.read_file(path)
         click.echo(f"{len(reflib)} references read from '{path}' in {timer}.")
 
-    timer = Timer()
+    timer = utils.Timer()
     compiler = Compiler(reflib)
     try:
         compiler.parse(main)
@@ -111,7 +110,7 @@ def cli(inputpath, outputpath, docx, pdf, epub, html, all):
     else:
         click.echo(f"Parsed Markdown files in {timer}.")
 
-    timer = Timer()
+    timer = utils.Timer()
     try:
         compiler.preprocess()
     except ValueError as error:
@@ -133,28 +132,28 @@ def cli(inputpath, outputpath, docx, pdf, epub, html, all):
     any_output = False
 
     if docx:
-        timer = Timer()
+        timer = utils.Timer()
         writer = DocxWriter(main, reflib, compiler.indexed)
         filepath = writer.write(outputpath)
         click.echo(f"Wrote '{filepath}' in {timer}.")
         any_output = True
 
     if pdf:
-        timer = Timer()
+        timer = utils.Timer()
         writer = PdfWriter(main, reflib, compiler.indexed)
         filepath = writer.write(outputpath)
         click.echo(f"Wrote '{filepath}' in {timer}.")
         any_output = True
 
     if epub:
-        timer = Timer()
+        timer = utils.Timer()
         writer = EpubWriter(main, reflib, compiler.indexed)
         filepath = writer.write(outputpath)
         click.echo(f"Wrote '{filepath}' in {timer}.")
         any_output = True
 
     if html:
-        timer = Timer()
+        timer = utils.Timer()
         writer = HtmlWriter(main, reflib, compiler.indexed)
         filepath = writer.write(outputpath)
         click.echo(f"Wrote '{filepath}' in {timer}.")
@@ -165,16 +164,6 @@ def cli(inputpath, outputpath, docx, pdf, epub, html, all):
         click.echo(" No output format was specified.")
 
     click.echo(f"Total CPU time {total_timer}")
-
-
-class Timer:
-    "CPU timer."
-
-    def __init__(self):
-        self.start = time.perf_counter()
-
-    def __str__(self):
-        return f"{round(1000 * (time.perf_counter() - self.start))} ms"
 
 
 if __name__ == "__main__":

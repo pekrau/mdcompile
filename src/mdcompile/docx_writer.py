@@ -263,7 +263,9 @@ class DocxWriter(Writer):
 
         for reference in self.reflib.used_references():
             paragraph = self.doc.add_paragraph()
-            self.handle_styling_tokens(paragraph, self.reflib.styling.get_record(reference))
+            self.handle_styling_tokens(
+                paragraph, self.reflib.styling.get_record(reference)
+            )
             # External link.
             if url := reference.get("url"):
                 paragraph.add_run(" ")
@@ -271,7 +273,10 @@ class DocxWriter(Writer):
 
             # Cross-references to other databases.
             for key, (label, template) in constants.EXTERNAL_LINKS.items():
-                for key in [key, key.upper()]:  # CSL JSON uses 'DOI', 'PMID' and 'ISBN'!
+                for key in [
+                    key,
+                    key.upper(),
+                ]:  # CSL JSON uses 'DOI', 'PMID' and 'ISBN'!
                     try:
                         value = reference[key]
                     except KeyError:
@@ -474,7 +479,9 @@ class DocxWriter(Writer):
     def render_reference(self, token):
         id = token.meta["id"]
         if reference := self.reflib.get(id):
-            self.handle_styling_tokens(self.current_paragraph, self.reflib.styling.get_citation(reference))
+            self.handle_styling_tokens(
+                self.current_paragraph, self.reflib.styling.get_citation(reference)
+            )
         else:  # Just output the id as-is.
             self.append(f"[{id}]")
 

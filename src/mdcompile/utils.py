@@ -1,10 +1,9 @@
-"Various utility functions."
+"Various utilities."
 
 import datetime as dt
 import string
+import time
 import unicodedata
-
-from . import constants
 
 SAFE_CHARACTERS = set(string.ascii_letters + string.digits + "-_")  # Blank is not safe.
 
@@ -22,3 +21,13 @@ def timeformat(datetime=None):
     if datetime is None:
         datetime = dt.datetime.now()
     return datetime.strftime("%Y-%m-%d %H:%M")
+
+
+class Timer:
+    "CPU timer."
+
+    def __init__(self):
+        self.start = time.perf_counter()
+
+    def __str__(self):
+        return f"{round(1000 * (time.perf_counter() - self.start))} ms"

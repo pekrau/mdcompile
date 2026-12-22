@@ -2,4 +2,4 @@
 handling chapter and section hierarchy, indexed terms and references.
 """
 
-__version__ = "0.11.6"
+__version__ = "0.11.7"

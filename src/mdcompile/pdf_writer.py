@@ -229,7 +229,10 @@ class PdfWriter(Writer):
 
             # Cross-references to other databases.
             for key, (label, template) in constants.EXTERNAL_LINKS.items():
-                for key in [key, key.upper()]:  # CSL JSON uses 'DOI', 'PMID' and 'ISBN'!
+                for key in [
+                    key,
+                    key.upper(),
+                ]:  # CSL JSON uses 'DOI', 'PMID' and 'ISBN'!
                     try:
                         value = reference[key]
                     except KeyError:
