@@ -96,6 +96,10 @@ class DocxWriter(Writer):
         style = self.doc.styles.add_style("Code", WD_STYLE_TYPE.PARAGRAPH)
         style.font.name = MONOSPACE_FONT
         style.font.size = docx.shared.Pt(14)
+        shading = docx.oxml.OxmlElement("w:shd")
+        shading.set(docx.oxml.ns.qn("w:val"), "clear")
+        shading.set(docx.oxml.ns.qn("w:fill"), "F5F5F5")  # EPUB whitesmoke
+        style.element.get_or_add_pPr().append(shading)
         style.paragraph_format.space_before = docx.shared.Pt(16)
         style.paragraph_format.line_spacing = docx.shared.Pt(16)
         style.paragraph_format.left_indent = docx.shared.Pt(14)
