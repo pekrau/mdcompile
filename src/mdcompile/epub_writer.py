@@ -29,9 +29,12 @@ hr {
     border-style: solid;
     border-color: gainsboro;
  }
+p {
+    text-indent: 2em;
+}
 pre code {
   display: block;
-  padding-left: 2em;
+  padding-left: 1.5em;
   padding-top: 1em;
   padding-bottom: 1em;
   background: whitesmoke;

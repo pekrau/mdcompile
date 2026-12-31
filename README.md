@@ -19,6 +19,7 @@ Positional arguments:
 
 Options:
   -h, --help  Show this message and exit.
+  --version   Show the version and exit.
   -D, --docx  Generate DOCX format file.
   -P, --pdf   Generate PDF format file.
   -E, --epub  Generate EPUB3 format file.

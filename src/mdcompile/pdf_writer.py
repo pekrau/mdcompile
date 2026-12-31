@@ -29,7 +29,7 @@ class PdfWriter(Writer):
         # These modifications will affect subsquent styles inheriting from Normal.
         self.stylesheet["Normal"].fontName = "Helvetica"
         self.stylesheet["Normal"].fontSize = 12
-        self.stylesheet["Normal"].leading = 17
+        self.stylesheet["Normal"].leading = 24
 
         self.stylesheet["Title"].fontSize = 24
         self.stylesheet["Title"].leading = 30
@@ -38,14 +38,15 @@ class PdfWriter(Writer):
 
         self.stylesheet["Code"].fontName = "Courier"
         self.stylesheet["Code"].fontSize = 11
-        self.stylesheet["Code"].leading = 12
-        self.stylesheet["Code"].leftIndent = 20
-        self.stylesheet["Code"].spaceBefore = 15
-        self.stylesheet["Code"].spaceAfter = 15
+        self.stylesheet["Code"].leading = 13
+        self.stylesheet["Code"].leftIndent = 12
+        self.stylesheet["Code"].spaceBefore = 10
+        self.stylesheet["Code"].spaceAfter = 20
 
         self.stylesheet["OrderedList"].fontName = "Helvetica"
         self.stylesheet["OrderedList"].fontSize = 12
         self.stylesheet["OrderedList"].bulletFormat = "%s. "
+
         self.stylesheet["UnorderedList"].fontName = "Helvetica"
         self.stylesheet["UnorderedList"].fontSize = 12
         self.stylesheet["UnorderedList"].bulletType = "bullet"
@@ -97,7 +98,7 @@ class PdfWriter(Writer):
         )
 
         # Placed here to avoid affecting previously defined styles.
-        self.stylesheet["Normal"].spaceBefore = 6
+        self.stylesheet["Normal"].spaceBefore = 10
         self.stylesheet["Normal"].spaceAfter = 6
 
         # Initial values.
@@ -418,7 +419,8 @@ class PdfWriter(Writer):
         self.list_stack.append([])
 
     def render_list_item_close(self, token):
-        self.list_stack[-1].append(ListItem(self.list_stack.pop()))
+        item = ListItem(self.list_stack.pop())
+        self.list_stack[-1].append(item)
 
     def render_blockquote_open(self, token):
         self.push("Quote")

@@ -27,6 +27,7 @@ from .text import read_texts, Text
 
 @click.command()
 @click.help_option("--help", "-h")
+@click.version_option(version=utils.get_version())
 @click.option("--docx", "-D", is_flag=True, help="Generate DOCX format file.")
 @click.option("--pdf", "-P", is_flag=True, help="Generate PDF format file.")
 @click.option("--epub", "-E", is_flag=True, help="Generate EPUB3 format file.")

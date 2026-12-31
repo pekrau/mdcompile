@@ -10,7 +10,9 @@ SAFE_CHARACTERS = set(string.ascii_letters + string.digits + "-_")  # Blank is n
 
 
 def get_version():
+    "Get the version for this package."
     return importlib.metadata.version("mdcompile")
+
 
 def safe(s, casefold=True):
     "Make string safe: convert to ASCII and replace non-safe characters with '-'."

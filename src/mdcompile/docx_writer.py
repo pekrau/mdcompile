@@ -79,7 +79,8 @@ class DocxWriter(Writer):
         style = self.doc.styles["Normal"]
         style.font.name = SANS_FONT
         style.font.size = docx.shared.Pt(12)
-        style.paragraph_format.line_spacing = docx.shared.Pt(17)
+        style.paragraph_format.first_line_indent = docx.shared.Pt(26)
+        style.paragraph_format.line_spacing = docx.shared.Pt(24)
 
         # "Body Text": Table-of-contents (TOC) entries and index pages.
         style = self.doc.styles["Body Text"]
@@ -95,8 +96,9 @@ class DocxWriter(Writer):
         style = self.doc.styles.add_style("Code", WD_STYLE_TYPE.PARAGRAPH)
         style.font.name = MONOSPACE_FONT
         style.font.size = docx.shared.Pt(14)
-        style.paragraph_format.line_spacing = docx.shared.Pt(14)
-        style.paragraph_format.left_indent = docx.shared.Pt(20)
+        style.paragraph_format.space_before = docx.shared.Pt(16)
+        style.paragraph_format.line_spacing = docx.shared.Pt(16)
+        style.paragraph_format.left_indent = docx.shared.Pt(14)
 
         # Dublin core metadata.
         self.doc.core_properties.title = self.text.title
@@ -114,13 +116,13 @@ class DocxWriter(Writer):
         run = paragraph.add_run()
         fldChar1 = docx.oxml.OxmlElement("w:fldChar")
         fldChar1.set(docx.oxml.ns.qn("w:fldCharType"), "begin")
+        run._r.append(fldChar1)
         instrText = docx.oxml.OxmlElement("w:instrText")
         instrText.set(docx.oxml.ns.qn("xml:space"), "preserve")
         instrText.text = "PAGE"
+        run._r.append(instrText)
         fldChar2 = docx.oxml.OxmlElement("w:fldChar")
         fldChar2.set(docx.oxml.ns.qn("w:fldCharType"), "end")
-        run._r.append(fldChar1)
-        run._r.append(instrText)
         run._r.append(fldChar2)
 
     def write_title_page(self):
